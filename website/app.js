@@ -1,0 +1,972 @@
+(() => {
+  const D = window.TG_DATA;
+  const STORE_KEY = "trekguide_web_state_v1";
+
+  const esc = (s) =>
+    String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  const hashPwd = (pwd) => {
+    let h = 2166136261;
+    const str = "tg_salt:" + pwd;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+    }
+    return "tg_" + (h >>> 0).toString(16);
+  };
+
+  const fmtTime = (sec) => {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
+  };
+  const fmtMins = (mins) => (mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60 ? (mins % 60) + "m" : ""}`.trim() : `${mins}m`);
+  const fmtDate = (ms) => new Date(ms).toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" });
+  const levelFor = (pts) => [...D.LEVELS].reverse().find((l) => pts >= l.min) || D.LEVELS[0];
+
+  const PALETTES = {
+    kinabalu: ["#1A3A4A", "#3E6E7C", "#D9C6A3", "#123027", "#0A1F19"],
+    broga: ["#284D3D", "#6B8E56", "#E7D080", "#2D593D", "#173828"],
+    mossy: ["#0E2C23", "#2A5E47", "#8EB889", "#1A4332", "#0C2319"],
+    tabur: ["#223640", "#5A746E", "#CFC8B4", "#2F4A3E", "#162820"],
+    datuk: ["#163D32", "#3E755B", "#CBE08B", "#234D39", "#0F2B1F"],
+    angsi: ["#194235", "#427A58", "#A7CB85", "#1F4E3A", "#102D20"],
+    penang: ["#1B4B59", "#4D8A82", "#E8DEB3", "#2B604A", "#123426"],
+    ledang: ["#1F3834", "#4C6E58", "#BFD48E", "#224234", "#0E241C"],
+    hibiscus: ["#3D1D24", "#8A2E3B", "#F29B7E", "#1B4B35", "#0E2C1F"],
+    rafflesia: ["#2B1917", "#6B2D24", "#D9875D", "#174430", "#0D2419"],
+    frim: ["#11392B", "#34734E", "#B7D879", "#1B4B35", "#0D291E"]
+  };
+
+  function scenicSvg(theme, cls = "") {
+    const p = PALETTES[theme] || PALETTES.broga;
+    const rid = Math.random().toString(36).slice(2, 7);
+    const gid = "g_" + theme + "_" + rid;
+    const sid = "s_" + theme + "_" + rid;
+    return `<svg class="${cls}" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${p[0]}"/>
+          <stop offset="55%" stop-color="${p[1]}"/>
+          <stop offset="100%" stop-color="${p[2]}"/>
+        </linearGradient>
+        <linearGradient id="${sid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#000" stop-opacity="0"/>
+          <stop offset="50%" stop-color="#000" stop-opacity="0.1"/>
+          <stop offset="100%" stop-color="#000" stop-opacity="0.62"/>
+        </linearGradient>
+      </defs>
+      <rect width="400" height="220" fill="url(#${gid})"/>
+      <circle cx="298" cy="62" r="24" fill="#FFF8DC" opacity="0.65"/>
+      <path d="M0 128 L66 96 L138 118 L216 70 L290 105 L354 84 L400 108 L400 220 L0 220 Z" fill="${p[1]}" opacity="0.65"/>
+      <path d="M0 150 L74 118 L152 138 L242 96 L328 132 L400 120 L400 220 L0 220 Z" fill="${p[3]}" opacity="0.9"/>
+      <path d="M0 174 Q110 142 215 180 T400 152 L400 220 L0 220 Z" fill="${p[4]}"/>
+      <path d="M242 100 C226 126 270 136 218 160 C176 178 242 198 192 220" stroke="#B7D879" stroke-width="3" fill="none" opacity="0.6"/>
+      <rect width="400" height="220" fill="url(#${sid})"/>
+    </svg>`;
+  }
+
+  function logoMark() {
+    return `<div class="brand-mark"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true">
+      <circle cx="19" cy="8" r="3" fill="#B7D879"/>
+      <path d="M11 22 L19 10 L25 22 Z" fill="#4F8B5B"/>
+      <path d="M3 22 L12 6 L21 22 Z" fill="#F7F8F2"/>
+      <path d="M12 10 C10 14 15 15 11 22" stroke="#174B35" stroke-width="2" fill="none"/>
+    </svg></div>`;
+  }
+
+  function seedState() {
+    const now = Date.now();
+    const day = 86400000;
+    return {
+      dark: false,
+      collapsed: false,
+      language: "English",
+      notifPrefs: { weather: true, reminders: true, bookings: true, achievements: true },
+      privacy: { shareLoc: true, publicProfile: true },
+      currentUserId: "u_demo",
+      users: [
+        { id: "u_demo", name: "Farid Hakim", email: D.DEMO_EMAIL, pwdHash: hashPwd(D.DEMO_PASS), plan: "PREMIUM", ecoPoints: 1320, fitness: "Intermediate", avatar: null, emergencyName: "Aina Hakim", emergencyPhone: "+60 12-345 6789" },
+        { id: "u_siti", name: "Siti Zulaikha", email: "siti@demo.my", pwdHash: hashPwd("Demo#1"), plan: "FREE", ecoPoints: 2480, fitness: "Advanced", avatar: null, emergencyName: "-", emergencyPhone: "-" },
+        { id: "u_chong", name: "Chong Jun Hao", email: "chong@demo.my", pwdHash: hashPwd("Demo#1"), plan: "FREE", ecoPoints: 1960, fitness: "Advanced", avatar: null, emergencyName: "-", emergencyPhone: "-" },
+        { id: "u_pravin", name: "Pravin Nair", email: "pravin@demo.my", pwdHash: hashPwd("Demo#1"), plan: "FREE", ecoPoints: 1640, fitness: "Intermediate", avatar: null, emergencyName: "-", emergencyPhone: "-" }
+      ],
+      trails: JSON.parse(JSON.stringify(D.TRAILS)),
+      guides: JSON.parse(JSON.stringify(D.GUIDES)),
+      sessions: [
+        { id: "s1", trailId: "gunung_datuk", trailName: "Gunung Datuk", date: now - 2 * day, km: 4.6, sec: 9180, elev: 475, spd: 1.8, diff: "Moderate", cp: "Start → Bamboo Camp → Boulder Ladder → Summit" },
+        { id: "s2", trailId: "bukit_gasing", trailName: "Bukit Gasing", date: now - 5 * day, km: 5.4, sec: 6120, elev: 235, spd: 3.2, diff: "Easy", cp: "Arch Gate → Suspension Bridge → Watch Tower" },
+        { id: "s3", trailId: "bukit_broga", trailName: "Bukit Broga", date: now - 11 * day, km: 3.8, sec: 5400, elev: 290, spd: 2.5, diff: "Easy", cp: "Trailhead → Peak 1 → Peak 2 → Peak 3" },
+        { id: "s4", trailId: "cameron_mossy", trailName: "Cameron Mossy Forest", date: now - 24 * day, km: 6.8, sec: 11400, elev: 580, spd: 2.1, diff: "Moderate", cp: "Boardwalk → Mossy Ridge → Irau Junction" },
+        { id: "s5", trailId: "gunung_angsi", trailName: "Gunung Angsi", date: now - 38 * day, km: 9.2, sec: 14760, elev: 640, spd: 2.2, diff: "Moderate", cp: "Ulu Bendul → Sungai Batang → Summit" }
+      ],
+      bookings: [
+        { id: "b1", guideId: "g_fitri", guideName: "Ahmad Fitri", trailName: "Mount Kinabalu", date: now + 18 * day, people: 2, total: 760, status: "Confirmed", notes: "2D1N briefing requested." },
+        { id: "b2", guideId: "g_aisyah", guideName: "Nur Aisyah", trailName: "Cameron Mossy Forest", date: now + 6 * day, people: 3, total: 480, status: "Pending", notes: "Flora photography stops." }
+      ],
+      alerts: [],
+      checklist: [],
+      wearable: { connected: true, name: "TrekBeacon Mini S2", battery: 84, gps: true, sos: true },
+      earnedBadges: ["first_adventure", "trail_explorer", "eco_warrior"],
+      savedPlans: [],
+      subHistory: [{ id: "sh1", plan: "Premium Trekker", price: 14.99, status: "Active", action: "Simulated demo activation", date: now - 12 * day }],
+      notifications: [
+        { id: "n1", title: "Upcoming Trek: Mossy Forest", msg: "Your booking with Nur Aisyah is pending confirmation.", cat: "Booking", date: now - 7200000, read: false },
+        { id: "n2", title: "Thunderstorm Warning (Sample)", msg: "Selangor ridges expect afternoon rain after 1:00 PM.", cat: "Weather", date: now - 18000000, read: false },
+        { id: "n3", title: "Badge Unlocked: Trail Explorer!", msg: "You earned +200 Eco Points for exploring 3 trails.", cat: "Achievement", date: now - 2 * day, read: false },
+        { id: "n4", title: "Premium Plan Active (Simulated)", msg: "No real payment was charged for this demo session.", cat: "Subscription", date: now - 12 * day, read: true }
+      ],
+      posts: [
+        { id: "p1", author: "Siti Zulaikha", initials: "SZ", role: "Summit Champion", trail: "Mount Kinabalu", cat: "Trip Report", text: "Crystal-clear sunrise from Low's Peak! Pace steadily from Laban Rata at 2:30 AM.", km: 17.4, elev: 4095, likes: 84, liked: true, comments: [{ a: "Farid", t: "Amazing shot!" }], date: now - 21600000, photo: null },
+        { id: "p2", author: "Chong Jun Hao", initials: "CJ", role: "Eco Warrior", trail: "Bukit Gasing", cat: "Eco Action", text: "Collected 3 bags of plastic bottles around the suspension bridge loop this morning!", km: 5.4, elev: 235, likes: 59, liked: false, comments: [], date: now - day, photo: null }
+      ],
+      events: [
+        { id: "e1", title: "Broga Sunrise & Clean-Up Trek", trail: "Bukit Broga", date: "Sat, 28 Dec • 5:15 AM", org: "TrekGuide KV Crew", diff: "Easy", filled: 14, total: 20, joined: true },
+        { id: "e2", title: "New Year Gunung Datuk Summit", trail: "Gunung Datuk", date: "Sun, 5 Jan • 6:30 AM", org: "Rembau Trail Buddies", diff: "Moderate", filled: 11, total: 16, joined: false },
+        { id: "e3", title: "FRIM Biodiversity Family Walk", trail: "FRIM Kepong Loop", date: "Sat, 11 Jan • 7:30 AM", org: "Eco Educators MY", diff: "Easy", filled: 18, total: 25, joined: false }
+      ]
+    };
+  }
+
+  let state = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (saved && saved.users && saved.trails) return saved;
+    } catch (_) {}
+    return seedState();
+  })();
+
+  const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+
+  let page = "home";
+  let authMode = "login";
+  let navTab = "map";
+  let navTrailId = "bukit_broga";
+  let navTimer = null;
+  let navRunning = false;
+  let navPaused = false;
+  let navSec = 0;
+  let navKm = 0;
+  let liveCoords = null;
+  let exploreFilter = { q: "", state: "All States", diff: "All", dist: "Any", fav: false };
+  let guideFilter = { tab: "list", q: "", loc: "All", maxPrice: 400 };
+  let arState = { cat: "All", img: null, scanning: false, match: null, seed: 0 };
+  let aiResults = [];
+  let commTab = "feed";
+
+  const user = () => state.users.find((u) => u.id === state.currentUserId) || null;
+
+  function toast(msg) {
+    const root = document.getElementById("toast-root");
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.textContent = msg;
+    root.appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+  }
+
+  function openModal(html) {
+    document.getElementById("modal-root").innerHTML = `<div class="modal-backdrop" id="mb"><div class="modal">${html}</div></div>`;
+    document.getElementById("mb").addEventListener("click", (e) => {
+      if (e.target.id === "mb") closeModal();
+    });
+  }
+  function closeModal() { document.getElementById("modal-root").innerHTML = ""; }
+
+  function stats() {
+    const s = state.sessions;
+    const km = s.reduce((a, b) => a + b.km, 0);
+    const elev = s.reduce((a, b) => a + b.elev, 0);
+    const sec = s.reduce((a, b) => a + b.sec, 0);
+    const maxElev = s.reduce((m, b) => Math.max(m, b.elev), 0);
+    const spd = s.length ? s.reduce((a, b) => a + b.spd, 0) / s.length : 0;
+    return { count: s.length, km, elev, sec, maxElev, spd };
+  }
+
+  const NAV_MAIN = [
+    { id: "home", label: "Home", ico: "⌂" },
+    { id: "explore", label: "Explore", ico: "⛰" },
+    { id: "navigation", label: "Navigate", ico: "➤" },
+    { id: "community", label: "Community", ico: "👥" },
+    { id: "profile", label: "Profile", ico: "◉" }
+  ];
+  const NAV_MORE = [
+    { id: "planner", label: "AI Trek Planner", ico: "✦" },
+    { id: "ar", label: "AR Explorer", ico: "◎" },
+    { id: "safety", label: "Safety Beacon", ico: "⚠" },
+    { id: "guides", label: "Local Guides", ico: "🧭" },
+    { id: "performance", label: "Performance", ico: "📊" },
+    { id: "achievements", label: "Eco Rewards", ico: "🏆" },
+    { id: "history", label: "Hiking History", ico: "◷" },
+    { id: "subscription", label: "Subscriptions", ico: "★" },
+    { id: "notifications", label: "Notifications", ico: "🔔" },
+    { id: "settings", label: "Settings", ico: "⚙" }
+  ];
+
+  function render() {
+    document.body.classList.toggle("dark", !!state.dark);
+    const u = user();
+    const app = document.getElementById("app");
+    if (!u) {
+      app.innerHTML = renderAuth();
+      bindAuth();
+      return;
+    }
+    const unread = state.notifications.filter((n) => !n.read).length;
+    app.innerHTML = `
+      <div class="shell">
+        <aside class="sidebar ${state.collapsed ? "collapsed" : ""}">
+          <div class="sidebar-head">
+            <div class="brand-row">${logoMark()}<div class="brand-text"><div class="font-display" style="font-weight:800;font-size:18px;line-height:1.1">TrekGuide</div><div class="xs muted">Explore Smarter</div></div></div>
+            <button class="btn ghost sm" id="toggle-sidebar" title="Toggle sidebar">☰</button>
+          </div>
+          <div class="sidebar-section">Main</div>
+          ${NAV_MAIN.map((n) => `<button class="nav-btn ${page === n.id ? "active" : ""}" data-nav="${n.id}"><span class="ico">${n.ico}</span><span class="nav-label">${n.label}</span></button>`).join("")}
+          <div class="sidebar-section">Features</div>
+          ${NAV_MORE.map((n) => `<button class="nav-btn ${page === n.id ? "active" : ""}" data-nav="${n.id}"><span class="ico">${n.ico}</span><span class="nav-label">${n.label}</span>${n.id === "notifications" && unread ? `<span class="nav-badge">${unread}</span>` : ""}</button>`).join("")}
+        </aside>
+        <div class="main-col">
+          <header class="topbar">
+            <div class="row">
+              <strong class="font-display" style="font-size:19px">${esc((NAV_MAIN.concat(NAV_MORE).find((x) => x.id === page) || { label: "TrekGuide" }).label)}</strong>
+              <span class="badge">${esc(u.plan)}</span>
+            </div>
+            <div class="row">
+              <button class="btn outline sm" id="toggle-theme">${state.dark ? "☀ Light" : "☾ Dark"}</button>
+              <button class="btn outline sm" data-nav="safety" style="color:var(--danger);border-color:rgba(217,59,48,0.4)">SOS</button>
+              <button class="btn ghost sm" data-nav="notifications">🔔 ${unread ? `(${unread})` : ""}</button>
+            </div>
+          </header>
+          <main class="content">${renderPage(u)}</main>
+        </div>
+        <nav class="bottom-nav">
+          ${NAV_MAIN.map((n) => `<button class="bnav-btn ${page === n.id ? "active" : ""}" data-nav="${n.id}"><span>${n.ico}</span><span>${n.label}</span></button>`).join("")}
+        </nav>
+      </div>`;
+    bindShell();
+  }
+
+  function renderAuth() {
+    return `<div class="auth-wrap">
+      <div class="auth-hero">
+        ${scenicSvg("kinabalu", "bg-art")}
+        <div class="auth-hero-inner">
+          <div class="brand-row">${logoMark()}<div><div class="font-display" style="font-size:26px;font-weight:800">TrekGuide</div><div class="small" style="color:#B7D879">TrekGuide LLP • Malaysia</div></div></div>
+        </div>
+        <div class="auth-hero-inner stack" style="gap:10px">
+          <h1 style="font-size:clamp(32px,4.5vw,50px);line-height:1.08">Know Your Route,<br/>Own the Climb.</h1>
+          <p style="margin:0;opacity:.9;max-width:440px">Explore Smarter. Travel Greener. Discover Malaysian trails, track GPS routes locally, connect with certified guides, and earn eco-rewards.</p>
+        </div>
+      </div>
+      <div class="auth-form-side">
+        <div class="auth-card stack" style="gap:14px">
+          <div class="tabs">
+            <button class="tab ${authMode === "login" ? "active" : ""}" id="am-login">Sign In</button>
+            <button class="tab ${authMode === "reg" ? "active" : ""}" id="am-reg">Create Account</button>
+          </div>
+          <form id="auth-form" class="stack" style="gap:12px">
+            ${authMode === "reg" ? `<div><label class="label">Full Name</label><input class="input" id="af-name" required placeholder="e.g. Aina Sofea" /></div>` : ""}
+            <div><label class="label">Email</label><input class="input" type="email" id="af-email" required value="${authMode === "login" ? D.DEMO_EMAIL : ""}" placeholder="you@trekguide.my" /></div>
+            <div><label class="label">Password</label><input class="input" type="password" id="af-pass" required value="${authMode === "login" ? D.DEMO_PASS : ""}" /></div>
+            ${authMode === "reg" ? `<div><label class="label">Confirm Password</label><input class="input" type="password" id="af-confirm" required /></div>` : `<div class="between small"><label class="row" style="gap:6px"><input type="checkbox" checked /> Remember me</label><button type="button" class="btn ghost sm" id="fill-demo">Fill Demo</button></div>`}
+            <button class="btn full" type="submit">${authMode === "login" ? "Sign In to TrekGuide" : "Register Local Account"}</button>
+          </form>
+          <div class="notice"><span>ℹ</span><div><strong>Local-Only MVP:</strong> Data saves in browser <span class="mono">localStorage</span>. No Firebase or external database.<br/><span class="mono xs">Demo: ${D.DEMO_EMAIL} / ${D.DEMO_PASS}</span></div></div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function bindAuth() {
+    document.getElementById("am-login")?.addEventListener("click", () => { authMode = "login"; render(); });
+    document.getElementById("am-reg")?.addEventListener("click", () => { authMode = "reg"; render(); });
+    document.getElementById("fill-demo")?.addEventListener("click", () => {
+      document.getElementById("af-email").value = D.DEMO_EMAIL;
+      document.getElementById("af-pass").value = D.DEMO_PASS;
+    });
+    document.getElementById("auth-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const email = document.getElementById("af-email").value.trim().toLowerCase();
+      const pass = document.getElementById("af-pass").value;
+      if (authMode === "login") {
+        const u = state.users.find((x) => x.email === email && x.pwdHash === hashPwd(pass));
+        if (!u) return toast("Invalid email or password.");
+        state.currentUserId = u.id; save(); toast(`Welcome back, ${u.name}!`); render();
+      } else {
+        const name = document.getElementById("af-name").value.trim();
+        const cfm = document.getElementById("af-confirm").value;
+        if (pass.length < 6) return toast("Password must be at least 6 characters.");
+        if (pass !== cfm) return toast("Passwords do not match.");
+        if (state.users.some((x) => x.email === email)) return toast("Email already registered.");
+        const nu = { id: "u_" + Date.now(), name, email, pwdHash: hashPwd(pass), plan: "FREE", ecoPoints: 50, fitness: "Beginner", emergencyName: "Emergency Contact", emergencyPhone: "999" };
+        state.users.push(nu); state.currentUserId = nu.id; save(); toast("Account created! +50 Eco Points."); render();
+      }
+    });
+  }
+
+  function renderPage(u) {
+    switch (page) {
+      case "home": return viewHome(u);
+      case "explore": return viewExplore();
+      case "navigation": return viewNavigation();
+      case "safety": return viewSafety(u);
+      case "ar": return viewAr();
+      case "planner": return viewPlanner();
+      case "guides": return viewGuides();
+      case "performance": return viewPerformance();
+      case "achievements": return viewAchievements(u);
+      case "history": return viewHistory();
+      case "community": return viewCommunity(u);
+      case "profile": return viewProfile(u);
+      case "subscription": return viewSubscription(u);
+      case "notifications": return viewNotifications();
+      case "settings": return viewSettings(u);
+      default: return viewHome(u);
+    }
+  }
+
+  function viewHome(u) {
+    const st = stats();
+    const lv = levelFor(u.ecoPoints);
+    const up = state.bookings.find((b) => b.status === "Confirmed" || b.status === "Pending");
+    const rec = state.trails.slice(0, 4);
+    return `<div class="stack" style="gap:20px">
+      <div class="between wrap">
+        <div>
+          <h1 style="font-size:28px">Welcome back, ${esc(u.name.split(" ")[0])}!</h1>
+          <div class="muted small">Know Your Route, Own the Climb.</div>
+        </div>
+        <span class="badge">Eco Rank: ${esc(lv.name)} • ${u.ecoPoints} pts</span>
+      </div>
+
+      <section class="card hero">
+        ${scenicSvg("broga", "hero-bg")}
+        <div class="hero-content"><span class="badge" style="background:#B7D879;color:#0E3323">MALAYSIA ECO-TOURISM TECH</span></div>
+        <div class="hero-content stack" style="gap:10px">
+          <h2 style="font-size:clamp(26px,3.6vw,38px);line-height:1.1">Your Next Adventure Awaits!</h2>
+          <div class="row wrap">
+            <button class="btn lime pill" data-nav="planner">PLAN YOUR TREK →</button>
+            <button class="btn outline pill" style="color:#fff;border-color:rgba(255,255,255,0.65)" data-nav="navigation">Start Navigation</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="quick-grid">
+        ${[
+          ["explore", "⛰", "Explore Trails"],
+          ["navigation", "➤", "Start Navigation"],
+          ["ar", "◎", "AR Explorer"],
+          ["safety", "⚠", "Safety Beacon"],
+          ["guides", "🧭", "Local Guides"],
+          ["history", "◷", "Hiking History"]
+        ].map(([id, ico, lbl]) => `<button class="quick-btn" data-nav="${id}"><div class="quick-ico">${ico}</div><span>${lbl}</span></button>`).join("")}
+      </div>
+
+      <div class="grid g-2">
+        <div class="card stack">
+          <div class="between"><h3>Upcoming Trek</h3><button class="btn ghost sm" data-nav="guides">Guides →</button></div>
+          ${up ? `<div class="between wrap"><div><strong>${esc(up.trailName)}</strong><div class="small muted">${fmtDate(up.date)} • Guide: ${esc(up.guideName)}</div><div class="xs muted">${up.people} hikers • Est. RM${up.total}</div></div><span class="badge ${up.status === "Confirmed" ? "easy" : "moderate"}">${esc(up.status)}</span></div>` : `<div class="muted small">No upcoming bookings yet.</div>`}
+        </div>
+        <div class="card dark-forest stack">
+          <div class="xs" style="color:var(--lime);font-weight:700">WEATHER PREVIEW (SAMPLE)</div>
+          <div class="between"><div><div class="font-display" style="font-size:24px;font-weight:700">27°C • Partly Cloudy</div><div class="small" style="opacity:.8">Klang Valley & Highland Ridges</div></div><div style="font-size:34px">⛈</div></div>
+          <div class="small" style="background:rgba(255,255,255,0.12);padding:9px 12px;border-radius:10px">${esc(D.WEATHER_ALERTS[0].title)}: ${esc(D.WEATHER_ALERTS[0].rec)}</div>
+        </div>
+      </div>
+
+      <div class="grid g-4">
+        <div class="stat-tile"><div class="stat-val">${st.count}</div><div class="stat-lbl">Total Hikes</div></div>
+        <div class="stat-tile"><div class="stat-val">${st.km.toFixed(1)} km</div><div class="stat-lbl">Total Distance</div></div>
+        <div class="stat-tile"><div class="stat-val">${st.elev}m</div><div class="stat-lbl">Elevation Gain</div></div>
+        <div class="stat-tile"><div class="stat-val">${st.maxElev}m</div><div class="stat-lbl">Highest Climb</div></div>
+      </div>
+
+      <div class="stack">
+        <div class="between"><h3>Recommended Trails</h3><button class="btn ghost sm" data-nav="explore">See All →</button></div>
+        <div class="grid g-auto">${rec.map(trailCardHtml).join("")}</div>
+      </div>
+    </div>`;
+  }
+
+  function trailCardHtml(t) {
+    return `<div class="card trail-card" data-open-trail="${t.id}">
+      <div class="trail-art">
+        ${scenicSvg(t.theme)}
+        <div class="top-left"><span class="badge ${t.diff.toLowerCase()}">${esc(t.diff)}</span>${t.offline ? `<span class="badge" style="background:rgba(0,0,0,0.6);color:#B7D879">Offline</span>` : ""}</div>
+        <div class="top-right"><button class="icon-round" data-fav-trail="${t.id}" title="Favourite">${t.fav ? "♥" : "♡"}</button></div>
+        <div class="bottom-left"><strong class="font-display" style="font-size:18px">${esc(t.name)}</strong><div class="xs" style="opacity:.9">📍 ${esc(t.loc)}, ${esc(t.state)}</div></div>
+      </div>
+      <div class="stack" style="padding:14px;gap:6px">
+        <div class="muted small" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(t.desc)}</div>
+        <div class="between small"><span><strong>${t.km} km</strong> • ${fmtMins(t.mins)} • ${t.elev}m</span><span class="badge gold">★ ${t.rating}</span></div>
+      </div>
+    </div>`;
+  }
+
+  function viewExplore() {
+    const list = state.trails.filter((t) => {
+      const q = exploreFilter.q.trim().toLowerCase();
+      if (q && !(t.name + t.state + t.loc).toLowerCase().includes(q)) return false;
+      if (exploreFilter.state !== "All States" && t.state !== exploreFilter.state) return false;
+      if (exploreFilter.diff !== "All" && t.diff !== exploreFilter.diff) return false;
+      if (exploreFilter.dist === "< 5 km" && t.km >= 5) return false;
+      if (exploreFilter.dist === "5–10 km" && (t.km < 5 || t.km > 10)) return false;
+      if (exploreFilter.dist === "> 10 km" && t.km <= 10) return false;
+      if (exploreFilter.fav && !t.fav) return false;
+      return true;
+    });
+    return `<div class="stack" style="gap:14px">
+      <div class="notice"><span>ℹ</span><span>Demonstration trail details—always verify current forestry permits and closures before hiking.</span></div>
+      <div class="card stack">
+        <div class="grid g-4">
+          <input class="input" id="ex-q" placeholder="Search trails..." value="${esc(exploreFilter.q)}" />
+          <select class="select" id="ex-state">${D.STATES.map((s) => `<option ${exploreFilter.state === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+          <select class="select" id="ex-diff">${D.DIFFICULTIES.map((s) => `<option ${exploreFilter.diff === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+          <select class="select" id="ex-dist">${["Any", "< 5 km", "5–10 km", "> 10 km"].map((s) => `<option ${exploreFilter.dist === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+        </div>
+        <div class="between"><span class="small muted">${list.length} Malaysian trails found</span><button class="chip ${exploreFilter.fav ? "active" : ""}" id="ex-fav">♥ Saved Only</button></div>
+      </div>
+      <div class="grid g-auto">${list.length ? list.map(trailCardHtml).join("") : `<div class="card muted">No trails match your filters.</div>`}</div>
+    </div>`;
+  }
+
+  function viewNavigation() {
+    const t = state.trails.find((x) => x.id === navTrailId) || state.trails[0];
+    const prog = Math.min(1, navKm / Math.max(0.5, t.km));
+    const spd = navSec > 0 ? (navKm / (navSec / 3600)).toFixed(1) : "0.0";
+    const elev = Math.round(t.elev * (0.25 + 0.75 * prog));
+    const cps = [[60,260,"Start","#174B35"],[150,210,"Water","#1D7874"],[240,175,"Rest","#D18A1F"],[335,128,"CP2","#4F8B5B"],[445,76,"Summit","#D93B30"],[525,165,"Exit","#252B27"]];
+    const idx = Math.min(cps.length - 2, Math.floor(prog * (cps.length - 1)));
+    const lt = prog * (cps.length - 1) - idx;
+    const hx = cps[idx][0] + (cps[idx + 1][0] - cps[idx][0]) * lt;
+    const hy = cps[idx][1] + (cps[idx + 1][1] - cps[idx][1]) * lt;
+    const coord = liveCoords ? `${liveCoords.lat.toFixed(4)}, ${liveCoords.lng.toFixed(4)}` : `${(t.lat + prog * 0.01).toFixed(4)}, ${(t.lng + prog * 0.008).toFixed(4)}`;
+
+    return `<div class="stack" style="gap:16px">
+      <div class="tabs">
+        <button class="tab ${navTab === "map" ? "active" : ""}" data-navtab="map">Live GPS Map</button>
+        <button class="tab ${navTab === "offline" ? "active" : ""}" data-navtab="offline">Offline Maps</button>
+        <button class="tab ${navTab === "terrain" ? "active" : ""}" data-navtab="terrain">Terrain Guide</button>
+      </div>
+      ${navTab === "map" ? `
+        <div class="between wrap">
+          <select class="select" id="nav-trail" style="max-width:300px" ${navRunning ? "disabled" : ""}>${state.trails.map((x) => `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
+          <button class="btn outline sm" id="req-gps">◎ Request Browser GPS</button>
+        </div>
+        <div class="map-wrap">
+          <svg viewBox="0 0 600 320" preserveAspectRatio="xMidYMid slice">
+            <rect width="600" height="320" fill="#CFE2B3"/>
+            ${[40,80,120,165,210].map((r) => `<circle cx="445" cy="76" r="${r}" fill="none" stroke="#5D7B4A" stroke-width="1.5" opacity="0.32"/>`).join("")}
+            <polyline points="${cps.map((c) => c[0] + "," + c[1]).join(" ")}" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline points="${cps.map((c) => c[0] + "," + c[1]).join(" ")}" fill="none" stroke="#174B35" stroke-width="4" stroke-dasharray="10 7" stroke-linecap="round"/>
+            ${cps.map((c) => `<circle cx="${c[0]}" cy="${c[1]}" r="8" fill="#fff"/><circle cx="${c[0]}" cy="${c[1]}" r="5.5" fill="${c[3]}"/><text x="${c[0]}" y="${c[1] + 20}" font-size="11" text-anchor="middle" font-weight="700" fill="#173828">${c[2]}</text>`).join("")}
+            <circle cx="${hx}" cy="${hy}" r="14" fill="#1F66FF" opacity="0.24"/><circle cx="${hx}" cy="${hy}" r="8" fill="#fff"/><circle cx="${hx}" cy="${hy}" r="5.5" fill="#1F66FF"/>
+          </svg>
+          <div class="map-banner"><div class="badge lime">↗</div><div><strong class="small">${esc(t.name)}</strong><div class="xs mono" style="color:#B7D879">${coord} ${liveCoords ? "(Live GPS)" : "(Simulated Demo)"}</div></div></div>
+        </div>
+        <div class="grid g-4">
+          <div class="stat-tile"><div class="stat-val">${navKm.toFixed(2)} km</div><div class="stat-lbl">Distance</div></div>
+          <div class="stat-tile"><div class="stat-val">${fmtTime(navSec)}</div><div class="stat-lbl">Duration</div></div>
+          <div class="stat-tile"><div class="stat-val">${elev}m</div><div class="stat-lbl">Elevation</div></div>
+          <div class="stat-tile"><div class="stat-val">${spd} km/h</div><div class="stat-lbl">Avg Speed</div></div>
+        </div>
+        <div class="row wrap">
+          ${!navRunning ? `<button class="btn" id="nav-start">▶ Start Hiking Session</button>` : `<button class="btn outline" id="nav-pause">${navPaused ? "▶ Resume" : "⏸ Pause"}</button><button class="btn danger" id="nav-stop">■ Finish & Save Summary</button>`}
+        </div>
+      ` : navTab === "offline" ? `
+        <div class="notice"><span>ℹ</span><span>Locally saved sample route bundles persist in <span class="mono">localStorage</span> (${state.trails.filter((x) => x.offline).length} saved).</span></div>
+        <div class="stack">${state.trails.map((x) => `<div class="card between"><div><strong>${esc(x.name)}</strong><div class="xs muted">${esc(x.state)} • ${x.sizeMb} MB • ${x.offline ? "Available offline" : "Not downloaded"}</div></div><button class="btn ${x.offline ? "outline" : ""} sm" data-offline="${x.id}">${x.offline ? "Remove" : "Save Locally"}</button></div>`).join("")}</div>
+      ` : `
+        <div class="grid g-2">
+          ${[
+            ["Easy", "Gentle marked routes under 400m. Pack 1.5L water and trail shoes."],
+            ["Moderate", "Rooted climbs (400–900m). Pack 2.0L water, gloves, and first-aid kit."],
+            ["Difficult", "Exposed ridges or scrambles. Bring poles, headlamp, whistle & guide."],
+            ["Extreme", "High-altitude alpine routes. Mandatory permit, guide & thermal gear."]
+          ].map(([lvl, txt]) => `<div class="card stack"><div><span class="badge ${lvl.toLowerCase()}">${lvl}</span></div><p class="small" style="margin:0">${txt}</p></div>`).join("")}
+        </div>
+      `}
+    </div>`;
+  }
+
+  function viewSafety(u) {
+    const coord = liveCoords ? `${liveCoords.lat.toFixed(5)}, ${liveCoords.lng.toFixed(5)}` : `3.13900, 101.68690`;
+    return `<div class="stack" style="gap:16px">
+      <div class="notice warn"><span>⚠</span><span><strong>SIMULATED ALERT SYSTEM:</strong> Pressing SOS records a local emergency log only. No real emergency responders are contacted.</span></div>
+      <div class="card sos-card stack" style="gap:14px">
+        <button class="sos-orb" id="sos-trigger">SOS</button>
+        <h2>Emergency Safety Beacon (Simulated)</h2>
+        <div class="small" style="opacity:.9">Emergency Contact: ${esc(u.emergencyName)} • ${esc(u.emergencyPhone)}</div>
+        <div class="row wrap" style="justify-content:center">
+          <button class="btn" style="background:#fff;color:#8F1F18" id="sos-copy">Copy GPS (${coord})</button>
+          <button class="btn outline" style="color:#fff;border-color:#fff" id="sos-share">Share Location</button>
+        </div>
+      </div>
+      <div class="card dark-forest stack">
+        <div class="between"><div><div class="xs" style="color:var(--lime);font-weight:700">WEARABLE SAFETY BEACON (SIMULATED)</div><h3>${esc(state.wearable.name)}</h3></div><label class="row small"><input type="checkbox" id="wear-toggle" ${state.wearable.connected ? "checked" : ""}/> Linked</label></div>
+        <div class="grid g-4">
+          <div class="stat-tile" style="background:rgba(255,255,255,0.1);border:none;color:#fff"><div class="stat-val">${state.wearable.connected ? state.wearable.battery + "%" : "--"}</div><div class="xs">Battery</div></div>
+          <div class="stat-tile" style="background:rgba(255,255,255,0.1);border:none;color:#fff"><div class="stat-val">${state.wearable.connected ? "OK" : "OFF"}</div><div class="xs">Bluetooth</div></div>
+          <div class="stat-tile" style="background:rgba(255,255,255,0.1);border:none;color:#fff"><div class="stat-val">${state.wearable.connected ? "LOCK" : "IDLE"}</div><div class="xs">GPS</div></div>
+          <div class="stat-tile" style="background:rgba(255,255,255,0.1);border:none;color:#fff"><div class="stat-val">${state.wearable.connected ? "ARM" : "OFF"}</div><div class="xs">SOS</div></div>
+        </div>
+      </div>
+      <div class="grid g-2">
+        <div class="card stack"><h3>Weather Alerts (Sample)</h3>${D.WEATHER_ALERTS.map((w) => `<div style="border-left:3px solid ${w.sev === "High" ? "#D93B30" : "#D18A1F"};padding-left:10px"><strong>${esc(w.title)}</strong><div class="xs muted">${esc(w.region)}</div><div class="small">${esc(w.rec)}</div></div>`).join("")}</div>
+        <div class="card stack"><h3>Safety Checklist (+Eco Points)</h3>${D.CHECKLIST.map((c) => { const on = state.checklist.includes(c.id); return `<label class="between small" style="padding:8px 10px;border-radius:10px;background:var(--surface-alt);cursor:pointer"><span class="row"><input type="checkbox" data-chk="${c.id}" ${on ? "checked" : ""}/> ${esc(c.label)}</span><strong style="color:var(--forest)">+${c.pts} pts</strong></label>`; }).join("")}</div>
+      </div>
+      ${state.alerts.length ? `<div class="card stack"><h3>Simulated Alert Log</h3>${state.alerts.map((a) => `<div class="small"><strong>${esc(a.status)}</strong> • <span class="mono">${esc(a.coord)}</span> • ${fmtDate(a.date)}</div>`).join("")}</div>` : ""}
+    </div>`;
+  }
+
+  function viewAr() {
+    const list = arState.cat === "All" ? D.AR_CATALOG : D.AR_CATALOG.filter((x) => x.category === arState.cat || x.cat === arState.cat);
+    const m = arState.match;
+    return `<div class="stack" style="gap:16px">
+      <div class="notice"><span>ℹ</span><span><strong>Simulated AR Recognition:</strong> Matches uploaded photos locally against curated Malaysian flora, fauna, and landmarks.</span></div>
+      <div class="ar-box">
+        ${arState.img ? `<img src="${arState.img}" alt="Uploaded nature photo" />` : scenicSvg(m ? m.theme : "mossy")}
+        <div class="ar-frame">${arState.scanning ? `<div class="scan-line"></div>` : ""}</div>
+      </div>
+      <div class="row wrap">
+        <label class="btn">📷 Camera / Upload Photo<input type="file" accept="image/*" capture="environment" id="ar-file" hidden /></label>
+        <button class="btn outline" id="ar-demo">✦ Run Simulated Scan</button>
+      </div>
+      ${m && !arState.scanning ? `<div class="card stack">
+        <div class="between"><div><div class="xs muted">${esc(m.cat.toUpperCase())}</div><h3>${esc(m.name)}</h3><em class="small muted">${esc(m.sci)}</em></div><span class="badge">Simulated</span></div>
+        <p class="small" style="margin:0">${esc(m.desc)}</p>
+        <div class="small"><strong>Habitat:</strong> ${esc(m.habitat)}</div>
+        <div class="small"><strong>Interesting Facts:</strong> ${esc(m.facts)}</div>
+        <div class="small"><strong>Environmental Importance:</strong> ${esc(m.eco)}</div>
+      </div>` : ""}
+      <div class="row wrap">${["All", "Plants", "Animals", "Landmarks"].map((c) => `<button class="chip ${arState.cat === c ? "active" : ""}" data-arcat="${c}">${c}</button>`).join("")}</div>
+      <div class="grid g-auto">${list.map((x) => `<div class="card stack" style="cursor:pointer" data-arpick="${x.id}"><strong>${esc(x.name)}</strong><div class="xs muted">${esc(x.cat)} • ${esc(x.sci)}</div><div class="small">${esc(x.desc)}</div></div>`).join("")}</div>
+    </div>`;
+  }
+
+  function viewPlanner() {
+    return `<div class="stack" style="gap:16px">
+      <div class="notice"><span>ℹ</span><span><strong>Rule-Based Engine:</strong> Transparent local scoring across Malaysian trail metadata—no live AI API required.</span></div>
+      <form id="ai-form" class="card grid g-3">
+        <div><label class="label">Fitness Level</label><select class="select" name="fit"><option>Beginner</option><option selected>Intermediate</option><option>Advanced</option></select></div>
+        <div><label class="label">Experience</label><select class="select" name="exp"><option>First-time hiker</option><option selected>Occasional hiker</option><option>Regular hiker</option><option>Experienced climber</option></select></div>
+        <div><label class="label">Preferred Difficulty</label><select class="select" name="diff">${D.DIFFICULTIES.map((d) => `<option>${d}</option>`).join("")}</select></div>
+        <div><label class="label">Available Hours</label><input class="input" type="number" name="hrs" min="1" max="14" value="3" /></div>
+        <div><label class="label">Preferred Location</label><select class="select" name="state">${D.STATES.map((s) => `<option>${s}</option>`).join("")}</select></div>
+        <div><label class="label">Preferred Distance (km)</label><input class="input" type="number" name="km" min="2" max="18" value="5" /></div>
+        <div style="grid-column:1/-1"><label class="label">Objective</label><select class="select" name="obj"><option>Sunrise Views</option><option>Nature & Eco</option><option>Fitness Climb</option><option>Summit Challenge</option></select></div>
+        <div class="row" style="grid-column:1/-1">
+          <button class="btn" type="submit">✦ Generate Recommendations</button>
+          <button class="btn outline" type="button" id="save-plan" ${aiResults.length ? "" : "disabled"}>Save Plan</button>
+        </div>
+      </form>
+      ${aiResults.length ? `<div class="grid g-3">${aiResults.map((r) => `<div class="card stack"><div class="between"><strong>${esc(r.trail.name)}</strong><span class="badge">${r.score}% Match</span></div><div class="xs muted">${esc(r.trail.diff)} • ${r.trail.km} km • ${fmtMins(r.trail.mins)}</div><p class="small" style="margin:0">${esc(r.reason)}</p><div class="xs muted"><strong>Gear:</strong> ${esc(r.trail.equip.slice(0,3).join(", "))}</div><button class="btn outline sm" data-open-trail="${r.trail.id}">View Trail</button></div>`).join("")}</div>` : ""}
+      ${state.savedPlans.length ? `<div class="card stack"><h3>Saved Plans</h3>${state.savedPlans.map((p) => `<div class="between small"><div><strong>${esc(p.obj)} • ${esc(p.fit)}</strong><div class="muted">${esc(p.summary)}</div></div><button class="btn ghost sm" data-del-plan="${p.id}">✕</button></div>`).join("")}</div>` : ""}
+    </div>`;
+  }
+
+  function viewGuides() {
+    const locs = ["All", ...new Set(state.guides.map((g) => g.loc))];
+    const list = state.guides.filter((g) => {
+      const q = guideFilter.q.trim().toLowerCase();
+      if (q && !(g.name + g.spec).toLowerCase().includes(q)) return false;
+      if (guideFilter.loc !== "All" && g.loc !== guideFilter.loc) return false;
+      if (g.price > guideFilter.maxPrice) return false;
+      return true;
+    });
+    return `<div class="stack" style="gap:16px">
+      <div class="notice"><span>ℹ</span><span>Fictional sample guide listings created for TrekGuide MVP demonstration.</span></div>
+      <div class="tabs">
+        <button class="tab ${guideFilter.tab === "list" ? "active" : ""}" id="gt-list">Browse Guides (${state.guides.length})</button>
+        <button class="tab ${guideFilter.tab === "book" ? "active" : ""}" id="gt-book">My Bookings (${state.bookings.length})</button>
+      </div>
+      ${guideFilter.tab === "list" ? `
+        <div class="card grid g-3">
+          <input class="input" id="g-q" placeholder="Search guide or specialty..." value="${esc(guideFilter.q)}" />
+          <select class="select" id="g-loc">${locs.map((l) => `<option ${guideFilter.loc === l ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+          <div><label class="label">Max RM${guideFilter.maxPrice}/day</label><input type="range" id="g-price" min="100" max="400" value="${guideFilter.maxPrice}" style="width:100%" /></div>
+        </div>
+        <div class="grid g-auto">${list.map((g) => `<div class="card stack">
+          <div class="between"><div class="row"><div class="avatar" style="background:${g.color}">${esc(g.initials)}</div><div><strong>${esc(g.name)}</strong><div class="xs" style="color:var(--nature)">${esc(g.cert)}</div><div class="xs muted">${esc(g.loc)} • ${g.exp} yrs</div></div></div><button class="btn ghost sm" data-fav-guide="${g.id}">${g.fav ? "♥" : "♡"}</button></div>
+          <p class="small muted" style="margin:0">${esc(g.bio)}</p>
+          <div class="between"><span class="badge gold">★ ${g.rating} (${g.reviews})</span><strong class="font-display" style="font-size:18px;color:var(--forest)">RM${g.price}/hiker</strong></div>
+          <div class="xs muted">${esc(g.spec)} • ${esc(g.langs)}</div>
+          <button class="btn sm full" data-book-guide="${g.id}">Request Booking</button>
+        </div>`).join("")}</div>
+      ` : `
+        <div class="stack">${state.bookings.length ? state.bookings.map((b) => `<div class="card between wrap"><div><strong>${esc(b.trailName)}</strong><div class="small muted">Guide: ${esc(b.guideName)} • ${fmtDate(b.date)} • ${b.people} hikers</div><div class="small"><strong>RM${b.total}</strong></div></div><div class="row"><span class="badge ${b.status === "Confirmed" ? "easy" : b.status === "Cancelled" ? "difficult" : "moderate"}">${esc(b.status)}</span>${b.status === "Pending" ? `<button class="btn outline sm" data-bstat="${b.id}|Confirmed">Confirm</button>` : ""}${b.status !== "Cancelled" ? `<button class="btn ghost sm" data-bstat="${b.id}|Cancelled" style="color:var(--danger)">Cancel</button>` : ""}</div></div>`).join("") : `<div class="card muted">No bookings yet.</div>`}</div>
+      `}
+    </div>`;
+  }
+
+  function viewPerformance() {
+    const st = stats();
+    const rec = [...state.sessions].sort((a, b) => a.date - b.date).slice(-6);
+    const maxKm = Math.max(1, ...rec.map((x) => x.km));
+    const maxEl = Math.max(1, ...rec.map((x) => x.elev));
+    return `<div class="stack" style="gap:16px">
+      <div class="grid g-4">
+        <div class="stat-tile"><div class="stat-val">${st.count}</div><div class="stat-lbl">Sessions</div></div>
+        <div class="stat-tile"><div class="stat-val">${st.km.toFixed(1)} km</div><div class="stat-lbl">Total Distance</div></div>
+        <div class="stat-tile"><div class="stat-val">${st.elev}m</div><div class="stat-lbl">Elevation Gain</div></div>
+        <div class="stat-tile"><div class="stat-val">${st.spd.toFixed(1)} km/h</div><div class="stat-lbl">Avg Speed</div></div>
+      </div>
+      <div class="grid g-2">
+        <div class="card stack"><h3>Session Distance (km)</h3>
+          <svg viewBox="0 0 360 170" style="width:100%;height:170px">${rec.map((s, i) => { const bh = (s.km / maxKm) * 120; const x = 20 + i * 56; return `<rect x="${x}" y="${140 - bh}" width="34" height="${bh}" rx="7" fill="#174B35"/><text x="${x + 17}" y="${134 - bh}" font-size="10" text-anchor="middle" fill="currentColor">${s.km}</text><text x="${x + 17}" y="158" font-size="9.5" text-anchor="middle" fill="#6b756d">${esc(s.trailName.slice(0,6))}</text>`; }).join("")}</svg>
+        </div>
+        <div class="card stack"><h3>Elevation Progress (m)</h3>
+          <svg viewBox="0 0 360 170" style="width:100%;height:170px">${(() => { if (!rec.length) return ""; const pts = rec.map((s, i) => [20 + (i / Math.max(1, rec.length - 1)) * 320, 140 - (s.elev / maxEl) * 110]); const line = pts.map((p) => p.join(",")).join(" "); return `<polygon points="20,145 ${line} 340,145" fill="#B7D879" opacity="0.35"/><polyline points="${line}" fill="none" stroke="#174B35" stroke-width="3"/>${pts.map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#174B35" stroke="#fff" stroke-width="2"/>`).join("")}`; })()}</svg>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function viewAchievements(u) {
+    const lv = levelFor(u.ecoPoints);
+    const pct = Math.min(100, Math.round(((u.ecoPoints - lv.min) / Math.max(1, lv.max - lv.min)) * 100));
+    return `<div class="stack" style="gap:16px">
+      <div class="card dark-forest stack">
+        <div class="between"><div><div class="xs" style="color:var(--lime)">CURRENT EXPLORER LEVEL</div><h2>${esc(lv.name)}</h2></div><span class="badge" style="background:var(--lime);color:#0E3323">🌿 ${u.ecoPoints} Eco Points</span></div>
+        <div class="progress"><div style="width:${pct}%"></div></div>
+        <div class="small" style="opacity:.85">${Math.max(0, lv.max - u.ecoPoints)} pts to next tier</div>
+      </div>
+      <div class="grid g-3">${D.BADGES.map((b) => { const on = state.earnedBadges.includes(b.key); return `<div class="card stack" style="opacity:${on ? 1 : 0.65}"><div class="between"><span style="font-size:26px">${on ? "🏅" : "🔒"}</span><span class="badge ${on ? "" : "moderate"}">+${b.pts} pts</span></div><strong>${esc(b.title)}</strong><div class="small muted">${esc(b.desc)}</div><div class="xs">${on ? "Unlocked" : esc(b.req)}</div></div>`; }).join("")}</div>
+    </div>`;
+  }
+
+  function viewHistory() {
+    return `<div class="stack" style="gap:12px">${state.sessions.map((s) => `<div class="card between wrap"><div><strong>${esc(s.trailName)}</strong><div class="xs muted">${fmtDate(s.date)} • ${esc(s.cp)}</div></div><div class="row"><span class="badge ${s.diff.toLowerCase()}">${esc(s.diff)}</span><strong>${s.km.toFixed(1)} km</strong><span class="small muted">${fmtTime(s.sec)}</span><span class="small">+${s.elev}m</span></div></div>`).join("")}</div>`;
+  }
+
+  function viewCommunity(u) {
+    const board = [...state.users].sort((a, b) => b.ecoPoints - a.ecoPoints);
+    return `<div class="stack" style="gap:16px">
+      <div class="tabs">
+        <button class="tab ${commTab === "feed" ? "active" : ""}" data-ctab="feed">Feed</button>
+        <button class="tab ${commTab === "events" ? "active" : ""}" data-ctab="events">Group Hikes</button>
+        <button class="tab ${commTab === "board" ? "active" : ""}" data-ctab="board">Leaderboard</button>
+      </div>
+      ${commTab === "feed" ? `
+        <form id="post-form" class="card stack">
+          <strong>Share a Hiking Moment</strong>
+          <div class="grid g-2"><input class="input" name="trail" placeholder="Trail name (e.g. Bukit Broga)" required /><select class="select" name="cat"><option>Trip Report</option><option>Eco Action</option><option>Conditions</option></select></div>
+          <textarea class="textarea" name="text" rows="2" placeholder="Share conditions, wildlife sightings, or tips..." required></textarea>
+          <div class="between wrap"><input type="file" id="post-photo" accept="image/*" class="small" /><button class="btn sm" type="submit">Post Update</button></div>
+        </form>
+        <div class="stack">${state.posts.map((p) => `<div class="card stack">
+          <div class="between"><div class="row"><div class="avatar" style="width:40px;height:40px;background:#174B35">${esc(p.initials)}</div><div><strong>${esc(p.author)}</strong><div class="xs muted">${esc(p.role)} • ${esc(p.trail)}</div></div></div><span class="badge">${esc(p.cat)}</span></div>
+          <p class="small" style="margin:0">${esc(p.text)}</p>
+          ${p.photo ? `<img src="${p.photo}" alt="Hike photo" style="width:100%;max-height:260px;object-fit:cover;border-radius:14px"/>` : ""}
+          <div class="row"><button class="btn ghost sm" data-like="${p.id}">${p.liked ? "♥" : "♡"} ${p.likes}</button><span class="xs muted">${p.comments.length} comments</span></div>
+          <form class="row" data-comment-form="${p.id}"><input class="input" placeholder="Add a comment..." required /><button class="btn outline sm" type="submit">Reply</button></form>
+          ${p.comments.map((c) => `<div class="xs" style="padding-left:8px;border-left:2px solid var(--border)"><strong>${esc(c.a)}:</strong> ${esc(c.t)}</div>`).join("")}
+        </div>`).join("")}</div>
+      ` : commTab === "events" ? `
+        <div class="grid g-2">${state.events.map((e) => `<div class="card stack"><div class="between"><strong>${esc(e.title)}</strong><span class="badge ${e.diff.toLowerCase()}">${esc(e.diff)}</span></div><div class="small muted">${esc(e.trail)} • ${esc(e.date)}</div><div class="progress"><div style="width:${Math.round((e.filled / e.total) * 100)}%"></div></div><div class="between small"><span>${e.filled}/${e.total} joined</span><button class="btn ${e.joined ? "outline" : ""} sm" data-join="${e.id}">${e.joined ? "Leave" : "Join Event"}</button></div></div>`).join("")}</div>
+      ` : `
+        <div class="stack">${board.map((m, i) => `<div class="card between"><div class="row"><strong class="font-display" style="font-size:20px;width:34px;color:${i === 0 ? "#D4A024" : "var(--forest)"}">#${i + 1}</strong><div><strong>${esc(m.name)} ${m.id === u.id ? "(You)" : ""}</strong><div class="xs muted">${esc(levelFor(m.ecoPoints).name)}</div></div></div><strong style="color:var(--forest)">${m.ecoPoints} pts</strong></div>`).join("")}</div>
+      `}
+    </div>`;
+  }
+
+  function viewProfile(u) {
+    const st = stats();
+    return `<div class="stack" style="gap:16px">
+      <div class="card dark-forest between wrap">
+        <div class="row"><div class="avatar" style="width:62px;height:62px;background:#4F8B5B;font-size:22px">${esc(u.name.split(" ").map((w) => w[0]).join("").slice(0,2))}</div><div><h2>${esc(u.name)}</h2><div class="small" style="opacity:.8">${esc(u.email)}</div><span class="badge" style="background:var(--lime);color:#0E3323;margin-top:6px">${esc(u.plan)} • ${u.ecoPoints} pts</span></div></div>
+        <button class="btn danger sm" id="logout-btn">Log Out</button>
+      </div>
+      <div class="grid g-4">
+        <div class="stat-tile"><div class="stat-val">${st.count}</div><div class="stat-lbl">Hikes</div></div>
+        <div class="stat-tile"><div class="stat-val">${st.km.toFixed(1)} km</div><div class="stat-lbl">Distance</div></div>
+        <div class="stat-tile"><div class="stat-val">${st.elev}m</div><div class="stat-lbl">Elevation</div></div>
+        <div class="stat-tile"><div class="stat-val">${state.earnedBadges.length}/${D.BADGES.length}</div><div class="stat-lbl">Badges</div></div>
+      </div>
+      <div class="grid g-2">${NAV_MORE.map((n) => `<button class="card between" style="cursor:pointer;text-align:left;color:var(--text)" data-nav="${n.id}"><span class="row"><span>${n.ico}</span><strong>${n.label}</strong></span><span class="muted">→</span></button>`).join("")}</div>
+    </div>`;
+  }
+
+  function viewSubscription(u) {
+    return `<div class="stack" style="gap:16px">
+      <div class="notice"><span>ℹ</span><span><strong>Simulated Billing:</strong> Upgrade or cancel plans freely to test membership states. No real payment is processed.</span></div>
+      <div class="grid g-3">${D.PLANS.map((p) => { const cur = u.plan === p.key; return `<div class="card stack" style="${cur ? "border:2px solid var(--forest);background:var(--lime-soft)" : ""}"><div class="between"><h3>${esc(p.name)}</h3>${cur ? `<span class="badge">CURRENT</span>` : ""}</div><div class="font-display" style="font-size:28px;font-weight:800;color:var(--forest)">${p.price === 0 ? "RM0" : "RM" + p.price.toFixed(2)}<span class="small muted">/mo</span></div><div class="small muted">${esc(p.tag)}</div><ul class="small" style="margin:0;padding-left:18px">${p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul><button class="btn ${cur ? "outline" : ""} full" data-plan="${p.key}">${cur ? "Active Plan" : "Activate (Simulated)"}</button></div>`; }).join("")}</div>
+      <div class="card stack"><h3>History</h3>${state.subHistory.map((h) => `<div class="between small"><span><strong>${esc(h.plan)}</strong> — ${esc(h.action)}</span><span class="muted">${fmtDate(h.date)}</span></div>`).join("")}</div>
+    </div>`;
+  }
+
+  function viewNotifications() {
+    return `<div class="stack" style="gap:12px">
+      <div class="between"><h3>Notification Centre</h3><button class="btn outline sm" id="mark-all-read">Mark All Read</button></div>
+      ${state.notifications.map((n) => `<div class="card between" style="cursor:pointer;${n.read ? "" : "background:var(--lime-soft)"}" data-read-n="${n.id}"><div><strong>${esc(n.title)}</strong><div class="small muted">${esc(n.msg)}</div><div class="xs muted">${esc(n.cat)} • ${fmtDate(n.date)}</div></div>${n.read ? "" : `<span class="badge">NEW</span>`}</div>`).join("")}
+    </div>`;
+  }
+
+  function viewSettings(u) {
+    return `<div class="grid g-2">
+      <form id="prof-form" class="card stack">
+        <h3>Edit Profile</h3>
+        <div><label class="label">Full Name</label><input class="input" name="name" value="${esc(u.name)}" required /></div>
+        <div><label class="label">Fitness Level</label><select class="select" name="fit">${["Beginner","Intermediate","Advanced"].map((f) => `<option ${u.fitness === f ? "selected" : ""}>${f}</option>`).join("")}</select></div>
+        <div><label class="label">Emergency Contact</label><input class="input" name="ename" value="${esc(u.emergencyName)}" /></div>
+        <div><label class="label">Emergency Phone</label><input class="input" name="ephone" value="${esc(u.emergencyPhone)}" /></div>
+        <button class="btn" type="submit">Save Profile</button>
+      </form>
+      <div class="card stack">
+        <h3>Preferences</h3>
+        <label class="between small"><span>Dark Mode</span><input type="checkbox" id="set-dark" ${state.dark ? "checked" : ""}/></label>
+        <label class="between small"><span>Weather Alerts</span><input type="checkbox" id="set-nw" ${state.notifPrefs.weather ? "checked" : ""}/></label>
+        <label class="between small"><span>Share GPS Location</span><input type="checkbox" id="set-loc" ${state.privacy.shareLoc ? "checked" : ""}/></label>
+        <select class="select" id="set-lang"><option ${state.language === "English" ? "selected" : ""}>English</option><option ${state.language === "Bahasa Malaysia" ? "selected" : ""}>Bahasa Malaysia</option></select>
+        <button class="btn outline sm" id="reset-demo">Reset Demo Data</button>
+        <button class="btn danger sm" id="logout-btn2">Log Out</button>
+      </div>
+    </div>`;
+  }
+
+  function bindShell() {
+    document.querySelectorAll("[data-nav]").forEach((b) => b.addEventListener("click", () => { page = b.dataset.nav; render(); window.scrollTo(0, 0); }));
+    document.getElementById("toggle-sidebar")?.addEventListener("click", () => { state.collapsed = !state.collapsed; save(); render(); });
+    document.getElementById("toggle-theme")?.addEventListener("click", () => { state.dark = !state.dark; save(); render(); });
+    document.querySelectorAll("[data-fav-trail]").forEach((b) => b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const t = state.trails.find((x) => x.id === b.dataset.favTrail);
+      if (t) { t.fav = !t.fav; save(); toast(t.fav ? `Saved ${t.name}` : "Removed from favourites"); render(); }
+    }));
+    document.querySelectorAll("[data-open-trail]").forEach((c) => c.addEventListener("click", () => {
+      const t = state.trails.find((x) => x.id === c.dataset.openTrail);
+      if (!t) return;
+      openModal(`<div class="stack" style="gap:12px">
+        <div class="trail-art" style="border-radius:16px">${scenicSvg(t.theme)}<div class="bottom-left"><h2 style="font-size:22px">${esc(t.name)}</h2><div class="xs">${esc(t.loc)}, ${esc(t.state)}</div></div></div>
+        <div class="row wrap"><span class="badge ${t.diff.toLowerCase()}">${esc(t.diff)}</span><span class="badge gold">★ ${t.rating}</span><span class="small">${t.km} km • ${fmtMins(t.mins)} • ${t.elev}m</span></div>
+        <p class="small" style="margin:0">${esc(t.desc)}</p>
+        <div class="small"><strong>Equipment:</strong> ${esc(t.equip.join(", "))}</div>
+        <div class="small"><strong>Permits:</strong> ${esc(t.permit)}</div>
+        <div class="small"><strong>Safety:</strong> ${esc(t.safety)}</div>
+        <div class="small"><strong>Best Season:</strong> ${esc(t.best)}</div>
+        <div class="row"><button class="btn" id="m-nav">Navigate Here</button><button class="btn outline" id="m-close">Close</button></div>
+      </div>`);
+      document.getElementById("m-close").onclick = closeModal;
+      document.getElementById("m-nav").onclick = () => { navTrailId = t.id; page = "navigation"; navTab = "map"; closeModal(); render(); };
+    }));
+
+    // Explore bindings
+    document.getElementById("ex-q")?.addEventListener("input", (e) => {
+      const pos = e.target.selectionStart;
+      exploreFilter.q = e.target.value;
+      render();
+      const el = document.getElementById("ex-q");
+      if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+    });
+    document.getElementById("ex-state")?.addEventListener("change", (e) => { exploreFilter.state = e.target.value; render(); });
+    document.getElementById("ex-diff")?.addEventListener("change", (e) => { exploreFilter.diff = e.target.value; render(); });
+    document.getElementById("ex-dist")?.addEventListener("change", (e) => { exploreFilter.dist = e.target.value; render(); });
+    document.getElementById("ex-fav")?.addEventListener("click", () => { exploreFilter.fav = !exploreFilter.fav; render(); });
+
+    // Navigation bindings
+    document.querySelectorAll("[data-navtab]").forEach((b) => b.addEventListener("click", () => { navTab = b.dataset.navtab; render(); }));
+    document.getElementById("nav-trail")?.addEventListener("change", (e) => { navTrailId = e.target.value; navKm = 0; navSec = 0; render(); });
+    document.getElementById("req-gps")?.addEventListener("click", () => {
+      if (!navigator.geolocation) return toast("Browser GPS not supported; using demo coords.");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => { liveCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude }; toast("Browser GPS locked!"); render(); },
+        () => toast("GPS permission denied; using simulated coords.")
+      );
+    });
+    document.getElementById("nav-start")?.addEventListener("click", () => {
+      navRunning = true; navPaused = false;
+      clearInterval(navTimer);
+      navTimer = setInterval(() => {
+        if (!navRunning || navPaused) return;
+        const tr = state.trails.find((x) => x.id === navTrailId) || state.trails[0];
+        navSec += 1; navKm = Math.min(tr.km, navKm + 0.015);
+        if (page === "navigation" && navTab === "map") render();
+      }, 1000);
+      render();
+    });
+    document.getElementById("nav-pause")?.addEventListener("click", () => { navPaused = !navPaused; render(); });
+    document.getElementById("nav-stop")?.addEventListener("click", () => {
+      clearInterval(navTimer); navRunning = false; navPaused = false;
+      const tr = state.trails.find((x) => x.id === navTrailId) || state.trails[0];
+      const km = Math.max(0.4, +navKm.toFixed(2));
+      const sec = Math.max(60, navSec);
+      const gain = Math.round(tr.elev * 0.6);
+      state.sessions.unshift({ id: "s_" + Date.now(), trailId: tr.id, trailName: tr.name, date: Date.now(), km, sec, elev: gain, spd: +(km / (sec / 3600)).toFixed(1), diff: tr.diff, cp: "Start → Water Point → Rest Stop → Summit" });
+      const u = user(); u.ecoPoints += Math.round(km * 25 + 60);
+      navKm = 0; navSec = 0; save(); toast(`Hike saved! ${tr.name} added to history.`); render();
+    });
+    document.querySelectorAll("[data-offline]").forEach((b) => b.addEventListener("click", () => {
+      const tr = state.trails.find((x) => x.id === b.dataset.offline);
+      if (tr) { tr.offline = !tr.offline; save(); toast(tr.offline ? `${tr.name} saved locally.` : `Removed offline map.`); render(); }
+    }));
+
+    // Safety bindings
+    document.getElementById("sos-trigger")?.addEventListener("click", () => {
+      const coord = liveCoords ? `${liveCoords.lat.toFixed(5)}, ${liveCoords.lng.toFixed(5)}` : "3.13900, 101.68690";
+      openModal(`<div class="stack"><h2 style="color:var(--danger)">Send Simulated SOS Alert?</h2><p class="small">This demo logs an alert locally with GPS <span class="mono">${coord}</span>. <strong>No real emergency responders will be contacted.</strong></p><div class="row"><button class="btn danger" id="sos-ok">Log Simulated Alert</button><button class="btn outline" id="sos-no">Cancel</button></div></div>`);
+      document.getElementById("sos-no").onclick = closeModal;
+      document.getElementById("sos-ok").onclick = () => {
+        state.alerts.unshift({ id: "al_" + Date.now(), coord, date: Date.now(), status: "Simulated Sent" });
+        state.notifications.unshift({ id: "n_" + Date.now(), title: "SIMULATED SOS Logged", msg: `Saved ${coord} locally. No responders contacted.`, cat: "Safety", date: Date.now(), read: false });
+        save(); closeModal(); toast("SIMULATED SOS alert saved locally."); render();
+      };
+    });
+    document.getElementById("sos-copy")?.addEventListener("click", () => {
+      const coord = liveCoords ? `${liveCoords.lat.toFixed(5)}, ${liveCoords.lng.toFixed(5)}` : "3.13900, 101.68690";
+      navigator.clipboard?.writeText(`${coord} https://maps.google.com/?q=${coord}`);
+      toast("GPS coordinates copied!");
+    });
+    document.getElementById("sos-share")?.addEventListener("click", () => {
+      const coord = liveCoords ? `${liveCoords.lat.toFixed(5)}, ${liveCoords.lng.toFixed(5)}` : "3.13900, 101.68690";
+      if (navigator.share) navigator.share({ title: "TrekGuide Location (DEMO)", text: `Coords: ${coord}`, url: `https://maps.google.com/?q=${coord}` }).catch(() => {});
+      else toast(`Share link ready: maps.google.com/?q=${coord}`);
+    });
+    document.getElementById("wear-toggle")?.addEventListener("change", (e) => { state.wearable.connected = e.target.checked; save(); render(); });
+    document.querySelectorAll("[data-chk]").forEach((cb) => cb.addEventListener("change", () => {
+      const id = cb.dataset.chk;
+      const item = D.CHECKLIST.find((x) => x.id === id);
+      if (cb.checked && !state.checklist.includes(id)) {
+        state.checklist.push(id); user().ecoPoints += item.pts; toast(`+${item.pts} Eco Points!`);
+        if (state.checklist.length >= D.CHECKLIST.length && !state.earnedBadges.includes("eco_warrior")) state.earnedBadges.push("eco_warrior");
+      } else {
+        state.checklist = state.checklist.filter((x) => x !== id);
+      }
+      save(); render();
+    }));
+
+    // AR bindings
+    const runAr = () => {
+      arState.scanning = true; arState.seed += 1; render();
+      setTimeout(() => {
+        const pool = arState.cat === "All" ? D.AR_CATALOG : D.AR_CATALOG.filter((x) => x.cat === arState.cat);
+        arState.match = pool[arState.seed % pool.length] || D.AR_CATALOG[0];
+        arState.scanning = false; render();
+      }, 1200);
+    };
+    document.getElementById("ar-file")?.addEventListener("change", (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => { arState.img = rd.result; runAr(); };
+      rd.readAsDataURL(f);
+    });
+    document.getElementById("ar-demo")?.addEventListener("click", runAr);
+    document.querySelectorAll("[data-arcat]").forEach((b) => b.addEventListener("click", () => { arState.cat = b.dataset.arcat; render(); }));
+    document.querySelectorAll("[data-arpick]").forEach((b) => b.addEventListener("click", () => { arState.match = D.AR_CATALOG.find((x) => x.id === b.dataset.arpick); arState.img = null; render(); }));
+
+    // AI Planner bindings
+    document.getElementById("ai-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const fit = fd.get("fit"), diff = fd.get("diff"), hrs = +fd.get("hrs"), st = fd.get("state"), km = +fd.get("km"), obj = fd.get("obj");
+      aiResults = state.trails.map((tr) => {
+        let score = 50; const reasons = [];
+        const target = diff !== "All" ? diff : fit === "Beginner" ? "Easy" : fit === "Intermediate" ? "Moderate" : "Difficult";
+        if (tr.diff === target) { score += 22; reasons.push(`matches ${target} comfort`); }
+        if (tr.mins <= hrs * 60) { score += 16; reasons.push(`fits inside ${hrs}h`); } else score -= 12;
+        if (st !== "All States" && tr.state === st) { score += 14; reasons.push(`in ${st}`); }
+        if (Math.abs(tr.km - km) <= 2.5) { score += 10; reasons.push(`near ${km} km goal`); }
+        if (obj === "Sunrise Views" && ["bukit_broga", "mount_kinabalu", "gunung_datuk"].includes(tr.id)) { score += 10; reasons.push("famous sunrise view"); }
+        return { trail: tr, score: Math.min(99, Math.max(35, score)), reason: reasons.length ? `Recommended because it ${reasons.join(", ")}.` : "Balanced scenic Malaysian trail.", fit, obj };
+      }).sort((a, b) => b.score - a.score).slice(0, 3);
+      render();
+    });
+    document.getElementById("save-plan")?.addEventListener("click", () => {
+      if (!aiResults.length) return;
+      state.savedPlans.unshift({ id: "pl_" + Date.now(), fit: aiResults[0].fit, obj: aiResults[0].obj, summary: aiResults.map((r) => `${r.trail.name} (${r.score}%)`).join(" • ") });
+      save(); toast("Trek plan saved locally."); render();
+    });
+    document.querySelectorAll("[data-del-plan]").forEach((b) => b.addEventListener("click", () => { state.savedPlans = state.savedPlans.filter((p) => p.id !== b.dataset.delPlan); save(); render(); }));
+
+    // Guides bindings
+    document.getElementById("gt-list")?.addEventListener("click", () => { guideFilter.tab = "list"; render(); });
+    document.getElementById("gt-book")?.addEventListener("click", () => { guideFilter.tab = "book"; render(); });
+    document.getElementById("g-q")?.addEventListener("input", (e) => {
+      const pos = e.target.selectionStart;
+      guideFilter.q = e.target.value;
+      render();
+      const el = document.getElementById("g-q");
+      if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+    });
+    document.getElementById("g-loc")?.addEventListener("change", (e) => { guideFilter.loc = e.target.value; render(); });
+    document.getElementById("g-price")?.addEventListener("input", (e) => { guideFilter.maxPrice = +e.target.value; render(); });
+    document.querySelectorAll("[data-fav-guide]").forEach((b) => b.addEventListener("click", () => {
+      const g = state.guides.find((x) => x.id === b.dataset.favGuide); if (g) { g.fav = !g.fav; save(); render(); }
+    }));
+    document.querySelectorAll("[data-book-guide]").forEach((b) => b.addEventListener("click", () => {
+      const g = state.guides.find((x) => x.id === b.dataset.bookGuide); if (!g) return;
+      openModal(`<form id="bk-form" class="stack">
+        <h3>Book ${esc(g.name)} (Demo)</h3>
+        <div><label class="label">Trail</label><select class="select" name="trail">${state.trails.map((t) => `<option>${esc(t.name)}</option>`).join("")}</select></div>
+        <div class="grid g-2"><div><label class="label">Date</label><input class="input" type="date" name="date" required /></div><div><label class="label">Participants</label><input class="input" type="number" name="people" min="1" max="12" value="2" /></div></div>
+        <div class="small muted">Rate: RM${g.price}/hiker</div>
+        <div class="row"><button class="btn" type="submit">Send Request</button><button class="btn outline" type="button" id="bk-x">Cancel</button></div>
+      </form>`);
+      document.getElementById("bk-x").onclick = closeModal;
+      document.getElementById("bk-form").onsubmit = (e) => {
+        e.preventDefault(); const fd = new FormData(e.target); const ppl = +fd.get("people");
+        state.bookings.unshift({ id: "b_" + Date.now(), guideId: g.id, guideName: g.name, trailName: fd.get("trail"), date: new Date(fd.get("date")).getTime() || Date.now(), people: ppl, total: ppl * g.price, status: "Pending" });
+        save(); closeModal(); guideFilter.tab = "book"; toast("Booking request saved."); render();
+      };
+    }));
+    document.querySelectorAll("[data-bstat]").forEach((b) => b.addEventListener("click", () => {
+      const [id, st] = b.dataset.bstat.split("|");
+      const bk = state.bookings.find((x) => x.id === id); if (bk) { bk.status = st; save(); toast(`Booking ${st}.`); render(); }
+    }));
+
+    // Community bindings
+    document.querySelectorAll("[data-ctab]").forEach((b) => b.addEventListener("click", () => { commTab = b.dataset.ctab; render(); }));
+    document.getElementById("post-form")?.addEventListener("submit", (e) => {
+      e.preventDefault(); const fd = new FormData(e.target); const u = user();
+      const file = document.getElementById("post-photo").files?.[0];
+      const finish = (photo) => {
+        state.posts.unshift({ id: "p_" + Date.now(), author: u.name, initials: u.name.split(" ").map((w) => w[0]).join("").slice(0,2), role: levelFor(u.ecoPoints).name, trail: fd.get("trail"), cat: fd.get("cat"), text: fd.get("text"), likes: 0, liked: false, comments: [], date: Date.now(), photo });
+        save(); toast("Post shared!"); render();
+      };
+      if (file) { const r = new FileReader(); r.onload = () => finish(r.result); r.readAsDataURL(file); } else finish(null);
+    });
+    document.querySelectorAll("[data-like]").forEach((b) => b.addEventListener("click", () => {
+      const p = state.posts.find((x) => x.id === b.dataset.like); if (p) { p.liked = !p.liked; p.likes += p.liked ? 1 : -1; save(); render(); }
+    }));
+    document.querySelectorAll("[data-comment-form]").forEach((f) => f.addEventListener("submit", (e) => {
+      e.preventDefault(); const val = f.querySelector("input").value.trim();
+      const p = state.posts.find((x) => x.id === f.dataset.commentForm); if (p && val) { p.comments.push({ a: user().name.split(" ")[0], t: val }); save(); render(); }
+    }));
+    document.querySelectorAll("[data-join]").forEach((b) => b.addEventListener("click", () => {
+      const ev = state.events.find((x) => x.id === b.dataset.join); if (ev) { ev.joined = !ev.joined; ev.filled += ev.joined ? 1 : -1; save(); toast(ev.joined ? "Joined event!" : "Left event."); render(); }
+    }));
+
+    // Subscription, notifications, settings
+    document.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => {
+      const p = D.PLANS.find((x) => x.key === b.dataset.plan); if (!p) return;
+      user().plan = p.key;
+      state.subHistory.unshift({ id: "sh_" + Date.now(), plan: p.name, price: p.price, status: p.key === "FREE" ? "Free" : "Active", action: "Simulated switch", date: Date.now() });
+      save(); toast(`Switched to ${p.name} (Simulated).`); render();
+    }));
+    document.getElementById("mark-all-read")?.addEventListener("click", () => { state.notifications.forEach((n) => n.read = true); save(); render(); });
+    document.querySelectorAll("[data-read-n]").forEach((b) => b.addEventListener("click", () => {
+      const n = state.notifications.find((x) => x.id === b.dataset.readN); if (n) { n.read = true; save(); render(); }
+    }));
+    document.getElementById("prof-form")?.addEventListener("submit", (e) => {
+      e.preventDefault(); const fd = new FormData(e.target); const u = user();
+      u.name = fd.get("name"); u.fitness = fd.get("fit"); u.emergencyName = fd.get("ename"); u.emergencyPhone = fd.get("ephone");
+      save(); toast("Profile updated!"); render();
+    });
+    document.getElementById("set-dark")?.addEventListener("change", (e) => { state.dark = e.target.checked; save(); render(); });
+    document.getElementById("set-nw")?.addEventListener("change", (e) => { state.notifPrefs.weather = e.target.checked; save(); });
+    document.getElementById("set-loc")?.addEventListener("change", (e) => { state.privacy.shareLoc = e.target.checked; save(); });
+    document.getElementById("set-lang")?.addEventListener("change", (e) => { state.language = e.target.value; save(); toast("Language updated."); });
+    document.getElementById("reset-demo")?.addEventListener("click", () => { localStorage.removeItem(STORE_KEY); state = seedState(); save(); toast("Demo data reset."); render(); });
+    const doLogout = () => { state.currentUserId = null; save(); render(); };
+    document.getElementById("logout-btn")?.addEventListener("click", doLogout);
+    document.getElementById("logout-btn2")?.addEventListener("click", doLogout);
+  }
+
+  render();
+})();

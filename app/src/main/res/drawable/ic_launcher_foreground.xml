@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Lime sunrise circle behind peaks -->
+    <path
+        android:fillColor="#B7D879"
+        android:pathData="M67,38m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
+    <!-- Secondary mountain peak (Nature Green) -->
+    <path
+        android:fillColor="#4F8B5B"
+        android:pathData="M45,70 L66,40 L84,70 Z" />
+    <!-- Main bold mountain peak (Off White) -->
+    <path
+        android:fillColor="#F7F8F2"
+        android:pathData="M24,70 L49,30 L74,70 Z" />
+    <!-- Winding trail carved up the main peak -->
+    <path
+        android:fillColor="#174B35"
+        android:pathData="M43,70 C47,62 56,59 51,51 C48,47 45,45 49,39 C50,45 55,48 56,53 C58,60 52,65 55,70 Z" />
+    <!-- Crisp lime summit marker dot -->
+    <path
+        android:fillColor="#B7D879"
+        android:pathData="M49,29m-2.8,0a2.8,2.8 0,1 1,5.6 0a2.8,2.8 0,1 1,-5.6 0" />
+</vector>

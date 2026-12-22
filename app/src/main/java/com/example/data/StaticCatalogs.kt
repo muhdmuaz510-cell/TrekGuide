@@ -1,0 +1,328 @@
+package com.example.data
+
+data class NatureEntry(
+    val id: String,
+    val name: String,
+    val scientificName: String,
+    val category: String, // Plants, Animals, Landmarks
+    val habitat: String,
+    val description: String,
+    val facts: String,
+    val ecoImportance: String,
+    val artTheme: String
+)
+
+data class BadgeDefinition(
+    val key: String,
+    val title: String,
+    val description: String,
+    val pointsReward: Int,
+    val requirementLabel: String
+)
+
+data class ExplorerLevel(
+    val name: String,
+    val minPoints: Int,
+    val maxPoints: Int
+)
+
+data class WeatherAlertItem(
+    val id: String,
+    val title: String,
+    val region: String,
+    val severity: String, // High, Moderate, Advisory
+    val recommendation: String,
+    val updatedLabel: String
+)
+
+data class SafetyChecklistItem(
+    val id: String,
+    val label: String,
+    val ecoPoints: Int
+)
+
+data class SubscriptionPlanSpec(
+    val key: String, // FREE, PREMIUM, HIGH_END
+    val name: String,
+    val priceMonthlyRm: Double,
+    val tagline: String,
+    val features: List<String>
+)
+
+data class AiTrailRecommendation(
+    val trail: TrailEntity,
+    val matchScore: Int,
+    val reason: String,
+    val equipment: List<String>,
+    val safetyAdvice: String
+)
+
+object StaticCatalogs {
+    val malaysianStates = listOf(
+        "All States",
+        "Selangor",
+        "Kuala Lumpur",
+        "Sabah",
+        "Negeri Sembilan",
+        "Pahang",
+        "Penang",
+        "Johor"
+    )
+
+    val difficulties = listOf("All", "Easy", "Moderate", "Difficult", "Extreme")
+
+    val explorerLevels = listOf(
+        ExplorerLevel("Beginner Explorer", 0, 500),
+        ExplorerLevel("Trail Adventurer", 500, 1200),
+        ExplorerLevel("Mountain Explorer", 1200, 2200),
+        ExplorerLevel("Summit Champion", 2200, 3500),
+        ExplorerLevel("Legendary Trekker", 3500, 5000)
+    )
+
+    fun levelForPoints(points: Int): ExplorerLevel {
+        return explorerLevels.lastOrNull { points >= it.minPoints } ?: explorerLevels.first()
+    }
+
+    val badges = listOf(
+        BadgeDefinition(
+            key = "first_adventure",
+            title = "First Adventure",
+            description = "Completed your very first logged hike with TrekGuide.",
+            pointsReward = 100,
+            requirementLabel = "Complete 1 hike"
+        ),
+        BadgeDefinition(
+            key = "trail_explorer",
+            title = "Trail Explorer",
+            description = "Explored 3 distinct Malaysian hiking destinations.",
+            pointsReward = 200,
+            requirementLabel = "Hike 3 unique trails"
+        ),
+        BadgeDefinition(
+            key = "mountain_conqueror",
+            title = "Mountain Conqueror",
+            description = "Reached a summit elevation above 1,000 meters.",
+            pointsReward = 350,
+            requirementLabel = "Summit > 1,000m"
+        ),
+        BadgeDefinition(
+            key = "ten_hikes",
+            title = "10 Hikes Completed",
+            description = "Demonstrated dedication across ten recorded sessions.",
+            pointsReward = 400,
+            requirementLabel = "Complete 10 hikes"
+        ),
+        BadgeDefinition(
+            key = "fifty_km",
+            title = "50 KM Explorer",
+            description = "Logged 50 cumulative kilometres on Malaysian trails.",
+            pointsReward = 350,
+            requirementLabel = "50 km total distance"
+        ),
+        BadgeDefinition(
+            key = "eco_warrior",
+            title = "Eco Warrior",
+            description = "Completed safety & Leave-No-Trace checklists responsibly.",
+            pointsReward = 150,
+            requirementLabel = "Complete safety checklist"
+        )
+    )
+
+    val arNatureCatalog = listOf(
+        NatureEntry(
+            id = "nat_hibiscus",
+            name = "Bunga Raya (Hibiscus)",
+            scientificName = "Hibiscus rosa-sinensis",
+            category = "Plants",
+            habitat = "Lowland tropical margins, village gardens, and sunlit forest edges across Peninsular Malaysia.",
+            description = "Malaysia's national flower featuring five vivid crimson petals and a prominent golden-tipped staminal column.",
+            facts = "Its five petals symbolize the five principles of Rukun Negara. Flowers typically open at sunrise and last one to two days.",
+            ecoImportance = "Key nectar source for native sunbirds, hawk moths, and stingless bees (Kelulut) supporting local pollination.",
+            artTheme = "hibiscus"
+        ),
+        NatureEntry(
+            id = "nat_rafflesia",
+            name = "Rafflesia",
+            scientificName = "Rafflesia kerrii / arnoldii",
+            category = "Plants",
+            habitat = "Undisturbed montane and lowland rainforest floors in Sabah, Sarawak, Kelantan, and Perak.",
+            description = "One of the largest single flowers in the world, lacking stems, leaves, or roots—living inside Tetrastigma vines.",
+            facts = "Blooms take up to 9 months to bud yet stay open for only 5–7 days while emitting a faint scent to attract carrion flies.",
+            ecoImportance = "Flagship indicator species for intact primary rainforest; protected by law and vital for eco-tourism awareness.",
+            artTheme = "rafflesia"
+        ),
+        NatureEntry(
+            id = "nat_pitcher",
+            name = "Tropical Pitcher Plant",
+            scientificName = "Nepenthes rajah / gracilis",
+            category = "Plants",
+            habitat = "Nutrient-poor acidic soils, mossy highland ridges, and ultramafic slopes such as Mount Kinabalu.",
+            description = "Carnivorous vine producing modified leaf traps filled with digestive enzymes to capture insects.",
+            facts = "Mount Kinabalu's giant Nepenthes rajah pitchers can hold up to 3.5 litres of rainwater.",
+            ecoImportance = "Mini ecosystems hosting frog larvae, mosquito pupae, and symbiotic tree shrews on highland peaks.",
+            artTheme = "mossy"
+        ),
+        NatureEntry(
+            id = "nat_hornbill",
+            name = "Rhinoceros Hornbill",
+            scientificName = "Buceros rhinoceros",
+            category = "Animals",
+            habitat = "High canopy of mature dipterocarp rainforests in Borneo and Peninsular Malaysia.",
+            description = "Iconic forest bird distinguished by its bold curved orange-and-red casque atop a bright bill.",
+            facts = "Can live over 30 years in the wild; mates often bond for life and seal nesting hollows inside ancient trees.",
+            ecoImportance = "Called 'farmers of the forest' for dispersing large rainforest fruit seeds across kilometres of canopy.",
+            artTheme = "frim"
+        ),
+        NatureEntry(
+            id = "nat_birdwing",
+            name = "Rajah Brooke's Birdwing",
+            scientificName = "Trogonoptera brookiana",
+            category = "Animals",
+            habitat = "Shaded riverbanks and moist foothill trails near Cameron Highlands and Tapah.",
+            description = "Malaysia's national butterfly, displaying iridescent emerald-green tooth-like bands over velvety black wings.",
+            facts = "Males gather in glittering groups at mineral-rich sandy stream edges to sip salts.",
+            ecoImportance = "Highly sensitive to habitat fragmentation and chemical runoff, signaling clean mountain watersheds.",
+            artTheme = "broga"
+        ),
+        NatureEntry(
+            id = "nat_dusky",
+            name = "Dusky Leaf Monkey",
+            scientificName = "Trachypithecus obscurus",
+            category = "Animals",
+            habitat = "Hill forest canopies around Penang Hill, Bukit Gasing, and FRIM Kepong.",
+            description = "Gentle social primate easily recognized by bright white eye rings and a smoky grey coat.",
+            facts = "Newborns are born bright tangerine-orange before transitioning to dark grey after several months.",
+            ecoImportance = "Maintains healthy canopy structure by browsing young leaves and dispersing seeds along ridgelines.",
+            artTheme = "gasing"
+        ),
+        NatureEntry(
+            id = "nat_kinabalu_granite",
+            name = "Kinabalu Granite Dome",
+            scientificName = "Plutonic Granodiorite Batholith",
+            category = "Landmarks",
+            habitat = "Kinabalu Park, Sabah (above 3,300m elevation).",
+            description = "Towering windswept alpine granite plateau rising to Low's Peak at 4,095 metres above sea level.",
+            facts = "Still rising geologically by roughly 5 mm per year—making it one of the youngest non-volcanic peaks in the region.",
+            ecoImportance = "UNESCO World Heritage sky-island harboring over 5,000 vascular plant species and endemic orchids.",
+            artTheme = "kinabalu"
+        ),
+        NatureEntry(
+            id = "nat_quartz_ridge",
+            name = "Klang Gates Quartz Ridge",
+            scientificName = "Pure Hydrothermal Quartz Vein",
+            category = "Landmarks",
+            habitat = "Bukit Tabur, Selangor (northeast of Kuala Lumpur).",
+            description = "Over 14 km long and one of the longest exposed pure quartz ridges on Earth, offering dramatic razorback views.",
+            facts = "Formed over 200 million years ago during ancient tectonic heating along the Kuala Lumpur fault zone.",
+            ecoImportance = "Rare quartz-cliff microclimate supporting five endemic plant species found nowhere else globally.",
+            artTheme = "tabur"
+        ),
+        NatureEntry(
+            id = "nat_mossy",
+            name = "Mossy Forest Cloud Canopy",
+            scientificName = "Upper Montane Cloud Forest",
+            category = "Landmarks",
+            habitat = "Gunung Brinchang & Cameron Highlands ridges (above 1,600m).",
+            description = "Enchanted mist-drenched boardwalk forest draped in thick sphagnum moss, epiphytic orchids, and ferns.",
+            facts = "Cloud droplets condense directly onto leaves—harvesting water even on days without rainfall.",
+            ecoImportance = "Natural sponge protecting lowland water catchments and buffering highland soil against erosion.",
+            artTheme = "mossy"
+        )
+    )
+
+    val weatherAlerts = listOf(
+        WeatherAlertItem(
+            id = "wa_thunder",
+            title = "Afternoon Thunderstorm Warning",
+            region = "Selangor & Klang Valley Ridges",
+            severity = "High",
+            recommendation = "Start Bukit Tabur / Bukit Gasing hikes before 7:00 AM and clear exposed ridges by 12:30 PM.",
+            updatedLabel = "Sample forecast • Updated 18m ago"
+        ),
+        WeatherAlertItem(
+            id = "wa_wind",
+            title = "Strong Summit Wind Advisory",
+            region = "Mount Kinabalu (3,500m+)",
+            severity = "Moderate",
+            recommendation = "Pack insulated windbreaker, headlamp spare cells, and follow Sabah Parks guide cutoff times.",
+            updatedLabel = "Sample forecast • Updated 42m ago"
+        ),
+        WeatherAlertItem(
+            id = "wa_rain",
+            title = "Heavy Rain & Slippery Root Alert",
+            region = "Cameron Highlands & Gunung Datuk",
+            severity = "Moderate",
+            recommendation = "Wear high-grip trail lugs and trekking poles; avoid steep rocky descents during downpours.",
+            updatedLabel = "Sample forecast • Updated 1h ago"
+        ),
+        WeatherAlertItem(
+            id = "wa_heat",
+            title = "High Humidity Heat Index",
+            region = "Bukit Broga & Lowland Trails",
+            severity = "Advisory",
+            recommendation = "Carry minimum 2.0L water with electrolytes; take shaded rest stops every 30 minutes.",
+            updatedLabel = "Sample forecast • Updated 2h ago"
+        )
+    )
+
+    val safetyChecklist = listOf(
+        SafetyChecklistItem("chk_water", "Packed 2.0L+ hydration & electrolytes", 15),
+        SafetyChecklistItem("chk_firstaid", "Carried compact first-aid kit & whistle", 20),
+        SafetyChecklistItem("chk_contact", "Shared trek plan & ETA with emergency contact", 20),
+        SafetyChecklistItem("chk_lnt", "Brought trash bag for Leave-No-Trace hike", 25),
+        SafetyChecklistItem("chk_offline", "Saved offline trail map & charged power bank", 20)
+    )
+
+    val subscriptionPlans = listOf(
+        SubscriptionPlanSpec(
+            key = "FREE",
+            name = "Free Explorer",
+            priceMonthlyRm = 0.0,
+            tagline = "Essential trail discovery & local history tracking",
+            features = listOf(
+                "Basic offline trail maps",
+                "Basic Malaysian hiking route information",
+                "Trail search, filters & favourites",
+                "Basic hiking session history"
+            )
+        ),
+        SubscriptionPlanSpec(
+            key = "PREMIUM",
+            name = "Premium Trekker",
+            priceMonthlyRm = 14.99,
+            tagline = "Smarter tools for regular weekend hikers",
+            features = listOf(
+                "Everything in Free Explorer",
+                "Full AR educational flora & fauna overlays",
+                "AI personalized rule-based trek planner",
+                "Priority simulated SOS alert features"
+            )
+        ),
+        SubscriptionPlanSpec(
+            key = "HIGH_END",
+            name = "High-End Expedition",
+            priceMonthlyRm = 59.99,
+            tagline = "Expedition-grade insights & direct guide consultations",
+            features = listOf(
+                "Everything in Premium Trekker",
+                "Advanced hiking analytics & elevation trends",
+                "Online consultant & certified guide meetups",
+                "Advanced regional weather alerts"
+            )
+        )
+    )
+
+    val trailHazards = listOf(
+        "Exposed slippery quartz rocks after morning dew (Bukit Tabur)",
+        "Sudden afternoon lightning along unprotected ridgelines",
+        "Flash-rising forest streams during monsoon downpours",
+        "Altitude chill dropping below 5°C near Kinabalu summit"
+    )
+
+    val emergencyExitPoints = listOf(
+        "Bukit Gasing: Jalan Gasing Main Arch / Taman Rimba Kerinchi Exit",
+        "Bukit Broga: Sak Dato Temple Trailhead / First Peak Shortcut",
+        "Gunung Datuk: Kampung Batang Nyamor Basecamp Ranger Post",
+        "Mount Kinabalu: Laban Rata Base Shelter / Timpohon Gate"
+    )
+}
