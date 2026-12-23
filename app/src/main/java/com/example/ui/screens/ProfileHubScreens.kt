@@ -207,7 +207,7 @@ fun SubscriptionScreen(
         ) {
             item {
                 SimulationNoticeBanner(
-                    text = "SIMULATED SUBSCRIPTION: No real payments or cards are charged when upgrading or cancelling."
+                    text = "BILLING PREVIEW: No real payments or cards are charged when upgrading or cancelling."
                 )
             }
 
@@ -253,7 +253,7 @@ fun SubscriptionScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(if (plan.key == "FREE") "Switch to Free Plan" else "Activate ${plan.name} (Simulated)")
+                                Text(if (plan.key == "FREE") "Switch to Free Plan" else "Activate ${plan.name}")
                             }
                         } else if (plan.key != "FREE") {
                             OutlinedButton(
@@ -261,7 +261,7 @@ fun SubscriptionScreen(
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = SafetyRed),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Cancel Subscription (Simulated)")
+                                Text("Cancel Subscription")
                             }
                         }
                     }

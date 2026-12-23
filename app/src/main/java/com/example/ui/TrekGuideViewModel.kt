@@ -406,7 +406,7 @@ class TrekGuideViewModel(application: Application) : AndroidViewModel(applicatio
         val uid = _sessionUserId.value ?: return
         viewModelScope.launch {
             repo.switchSubscription(uid, plan)
-            showMessage("Switched to ${plan.name} (Simulated).")
+            showMessage("Switched to ${plan.name}.")
         }
     }
 

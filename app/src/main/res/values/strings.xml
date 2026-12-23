@@ -2,7 +2,7 @@
     <string name="app_name">TrekGuide</string>
     <string name="brand_slogan">Know Your Route, Own the Climb.</string>
     <string name="brand_tagline">Explore Smarter. Travel Greener.</string>
-    <string name="brand_company">TrekGuide LLP • Malaysia</string>
+    <string name="brand_company">TrekGuide LLP • Southeast Asia</string>
     <string name="nav_home">Home</string>
     <string name="nav_explore">Explore</string>
     <string name="nav_navigate">Navigate</string>
@@ -16,7 +16,7 @@
     <string name="cd_search_clear">Clear search query</string>
     <string name="sim_notice_sos">SIMULATED ALERT: No real emergency responders have been contacted.</string>
     <string name="sim_notice_ar">Simulated Recognition: On-device demo matching only (no live vision API).</string>
-    <string name="sim_notice_ai">Rule-Based Engine: Transparent local scoring across Malaysian trail metadata.</string>
-    <string name="sim_notice_payment">Simulated Subscription: No real charges or payment processing occurs.</string>
+    <string name="sim_notice_ai">Rule-Based Engine: Transparent local scoring across Southeast Asian trail metadata.</string>
+    <string name="sim_notice_payment">Billing Preview: No real charges or payment processing occurs.</string>
     <string name="sim_notice_demo_data">Demonstration listings and sample telemetry for MVP evaluation.</string>
 </resources>

@@ -223,7 +223,7 @@ object DatabaseSeeder {
                     NotificationEntity(
                         userId = demoUserId,
                         title = "Premium Membership Active",
-                        message = "Simulated Premium Trekker plan (RM14.99/mo) is active on this demo profile.",
+                        message = "Premium Trekker plan (RM14.99/mo) is active in preview mode. No real charge occurred.",
                         category = "Subscription",
                         timestampMillis = now - 12 * dayMs,
                         isRead = true
@@ -237,7 +237,7 @@ object DatabaseSeeder {
                     planName = "Premium Trekker",
                     priceRm = 14.99,
                     status = "Active",
-                    actionLabel = "Simulated activation (Demo)",
+                    actionLabel = "Plan activation",
                     timestampMillis = now - 12 * dayMs,
                     renewalDateMillis = now + 18 * dayMs
                 )

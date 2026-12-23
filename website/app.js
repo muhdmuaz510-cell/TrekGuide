@@ -131,12 +131,12 @@
       wearable: { connected: true, name: "TrekBeacon Mini S2", battery: 84, gps: true, sos: true },
       earnedBadges: ["first_adventure", "trail_explorer", "eco_warrior"],
       savedPlans: [],
-      subHistory: [{ id: "sh1", plan: "Premium Trekker", price: 14.99, status: "Active", action: "Simulated demo activation", date: now - 12 * day }],
+      subHistory: [{ id: "sh1", plan: "Premium Trekker", price: 14.99, status: "Active", action: "Plan activation", date: now - 12 * day }],
       notifications: [
         { id: "n1", title: "Upcoming Trek: Mossy Forest", msg: "Your booking with Nur Aisyah is pending confirmation.", cat: "Booking", date: now - 7200000, read: false },
         { id: "n2", title: "Thunderstorm Warning (Sample)", msg: "Selangor ridges expect afternoon rain after 1:00 PM.", cat: "Weather", date: now - 18000000, read: false },
         { id: "n3", title: "Badge Unlocked: Trail Explorer!", msg: "You earned +200 Eco Points for exploring 3 trails.", cat: "Achievement", date: now - 2 * day, read: false },
-        { id: "n4", title: "Premium Plan Active (Simulated)", msg: "No real payment was charged for this demo session.", cat: "Subscription", date: now - 12 * day, read: true }
+        { id: "n4", title: "Premium Plan Active", msg: "Preview membership enabled — no real payment was charged.", cat: "Subscription", date: now - 12 * day, read: true }
       ],
       posts: [
         { id: "p1", author: "Siti Zulaikha", initials: "SZ", role: "Summit Champion", trail: "Mount Kinabalu", cat: "Trip Report", text: "Crystal-clear sunrise from Low's Peak! Pace steadily from Laban Rata at 2:30 AM.", km: 17.4, elev: 4095, likes: 84, liked: true, comments: [{ a: "Farid", t: "Amazing shot!" }], date: now - 21600000, photo: null },
@@ -351,11 +351,11 @@
       <div class="auth-hero">
         ${scenicSvg("kinabalu", "bg-art")}
         <div class="auth-hero-inner">
-          <div class="brand-row">${logoMark()}<div><div class="font-display" style="font-size:26px;font-weight:800">TrekGuide</div><div class="small" style="color:#B7D879">TrekGuide LLP • Malaysia</div></div></div>
+          <div class="brand-row">${logoMark()}<div><div class="font-display" style="font-size:26px;font-weight:800">TrekGuide</div><div class="small" style="color:#B7D879">TrekGuide LLP • Southeast Asia</div></div></div>
         </div>
         <div class="auth-hero-inner stack" style="gap:10px">
           <h1 style="font-size:clamp(32px,4.5vw,50px);line-height:1.08">Know Your Route,<br/>Own the Climb.</h1>
-          <p style="margin:0;opacity:.9;max-width:440px">Explore Smarter. Travel Greener. Discover Malaysian trails, track GPS routes locally, connect with certified guides, and earn eco-rewards.</p>
+          <p style="margin:0;opacity:.9;max-width:440px">Explore Smarter. Travel Greener. Discover Southeast Asian trails, track GPS routes locally, connect with certified guides, and earn eco-rewards.</p>
         </div>
       </div>
       <div class="auth-form-side">
@@ -366,12 +366,12 @@
           </div>
           <form id="auth-form" class="stack" style="gap:12px">
             ${authMode === "reg" ? `<div><label class="label">Full Name</label><input class="input" id="af-name" required placeholder="e.g. Aina Sofea" /></div>` : ""}
-            <div><label class="label">Email</label><input class="input" type="email" id="af-email" required value="${authMode === "login" ? D.DEMO_EMAIL : ""}" placeholder="you@trekguide.my" /></div>
-            <div><label class="label">Password</label><input class="input" type="password" id="af-pass" required value="${authMode === "login" ? D.DEMO_PASS : ""}" /></div>
-            ${authMode === "reg" ? `<div><label class="label">Confirm Password</label><input class="input" type="password" id="af-confirm" required /></div>` : `<div class="between small"><label class="row" style="gap:6px"><input type="checkbox" checked /> Remember me</label><button type="button" class="btn ghost sm" id="fill-demo">Fill Demo</button></div>`}
+            <div><label class="label">Email</label><input class="input" type="email" id="af-email" required value="" placeholder="Enter your email" autocomplete="email" /></div>
+            <div><label class="label">Password</label><input class="input" type="password" id="af-pass" required value="" placeholder="Enter your password" autocomplete="${authMode === "login" ? "current-password" : "new-password"}" /></div>
+            ${authMode === "reg" ? `<div><label class="label">Confirm Password</label><input class="input" type="password" id="af-confirm" required placeholder="Re-enter your password" autocomplete="new-password" /></div>` : `<div class="between small"><label class="row" style="gap:6px"><input type="checkbox" checked /> Remember me</label></div>`}
             <button class="btn full" type="submit">${authMode === "login" ? "Sign In to TrekGuide" : "Register Local Account"}</button>
           </form>
-          <div class="notice"><span>ℹ</span><div><strong>Local-Only MVP:</strong> Data saves in browser <span class="mono">localStorage</span>. No Firebase or external database.<br/><span class="mono xs">Demo: ${D.DEMO_EMAIL} / ${D.DEMO_PASS}</span></div></div>
+          <div class="notice"><span>ℹ</span><div><strong>Local-Only MVP:</strong> Data saves in browser <span class="mono">localStorage</span>. No Firebase or external database.<br/><span class="xs">Create an account to access TrekGuide and save your hikes locally.</span></div></div>
         </div>
       </div>
     </div>`;
@@ -380,10 +380,6 @@
   function bindAuth() {
     document.getElementById("am-login")?.addEventListener("click", () => { authMode = "login"; render(); });
     document.getElementById("am-reg")?.addEventListener("click", () => { authMode = "reg"; render(); });
-    document.getElementById("fill-demo")?.addEventListener("click", () => {
-      document.getElementById("af-email").value = D.DEMO_EMAIL;
-      document.getElementById("af-pass").value = D.DEMO_PASS;
-    });
     document.getElementById("auth-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const email = document.getElementById("af-email").value.trim().toLowerCase();
@@ -1019,8 +1015,8 @@
 
   function viewSubscription(u) {
     return `<div class="stack" style="gap:16px">
-      <div class="notice"><span>ℹ</span><span><strong>Simulated Billing:</strong> Upgrade or cancel plans freely to test membership states. No real payment is processed.</span></div>
-      <div class="grid g-3">${D.PLANS.map((p) => { const cur = u.plan === p.key; return `<div class="card stack" style="${cur ? "border:2px solid var(--forest);background:var(--lime-soft)" : ""}"><div class="between"><h3>${esc(p.name)}</h3>${cur ? `<span class="badge">CURRENT</span>` : ""}</div><div class="font-display" style="font-size:28px;font-weight:800;color:var(--forest)">${p.price === 0 ? "RM0" : "RM" + p.price.toFixed(2)}<span class="small muted">/mo</span></div><div class="small muted">${esc(p.tag)}</div><ul class="small" style="margin:0;padding-left:18px">${p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul><button class="btn ${cur ? "outline" : ""} full" data-plan="${p.key}">${cur ? "Active Plan" : "Activate (Simulated)"}</button></div>`; }).join("")}</div>
+      <div class="notice"><span>ℹ</span><span><strong>Billing Preview:</strong> Upgrade or cancel plans freely to test membership tiers. No real payment is processed.</span></div>
+      <div class="grid g-3">${D.PLANS.map((p) => { const cur = u.plan === p.key; return `<div class="card stack" style="${cur ? "border:2px solid var(--forest);background:var(--lime-soft)" : ""}"><div class="between"><h3>${esc(p.name)}</h3>${cur ? `<span class="badge">CURRENT</span>` : ""}</div><div class="font-display" style="font-size:28px;font-weight:800;color:var(--forest)">${p.price === 0 ? "RM0" : "RM" + p.price.toFixed(2)}<span class="small muted">/mo</span></div><div class="small muted">${esc(p.tag)}</div><ul class="small" style="margin:0;padding-left:18px">${p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul><button class="btn ${cur ? "outline" : ""} full" data-plan="${p.key}">${cur ? "Active Plan" : "Activate Plan"}</button></div>`; }).join("")}</div>
       <div class="card stack"><h3>History</h3>${state.subHistory.map((h) => `<div class="between small"><span><strong>${esc(h.plan)}</strong> — ${esc(h.action)}</span><span class="muted">${fmtDate(h.date)}</span></div>`).join("")}</div>
     </div>`;
   }
@@ -1309,8 +1305,8 @@
     document.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => {
       const p = D.PLANS.find((x) => x.key === b.dataset.plan); if (!p) return;
       user().plan = p.key;
-      state.subHistory.unshift({ id: "sh_" + Date.now(), plan: p.name, price: p.price, status: p.key === "FREE" ? "Free" : "Active", action: "Simulated switch", date: Date.now() });
-      save(); toast(`Switched to ${p.name} (Simulated).`); render();
+      state.subHistory.unshift({ id: "sh_" + Date.now(), plan: p.name, price: p.price, status: p.key === "FREE" ? "Free" : "Active", action: p.key === "FREE" ? "Switched to Free" : "Plan activated", date: Date.now() });
+      save(); toast(`Switched to ${p.name}.`); render();
     }));
     document.getElementById("mark-all-read")?.addEventListener("click", () => { state.notifications.forEach((n) => n.read = true); save(); render(); });
     document.querySelectorAll("[data-read-n]").forEach((b) => b.addEventListener("click", () => {

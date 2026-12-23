@@ -93,7 +93,7 @@ window.TG_DATA = {
   ],
   PLANS: [
     { key: "FREE", name: "Free Explorer", price: 0, tag: "Essential trail discovery & history", features: ["Prayer Times & Qibla Compass (Always Free, Offline)", "Malaysia & ASEAN offline trail maps (6 countries)", "Cross-border route info & permits", "Destination discovery & country filters", "Basic hiking history"] },
-    { key: "PREMIUM", name: "Premium Trekker", price: 14.99, tag: "Smarter tools for regular hikers", features: ["Everything in Free", "AR educational content", "AI personalized recommendations", "Priority simulated SOS features"] },
+    { key: "PREMIUM", name: "Premium Trekker", price: 14.99, tag: "Smarter tools for regular hikers", features: ["Everything in Free", "AR educational content", "AI personalized recommendations", "Priority SOS alert features"] },
     { key: "HIGH_END", name: "High-End Expedition", price: 59.99, tag: "Expedition analytics & guide meetups", features: ["Everything in Premium", "Advanced hiking analytics", "Online consultant meets Guider", "Advanced weather alerts"] }
   ],
   TRAIL_MAPS: {

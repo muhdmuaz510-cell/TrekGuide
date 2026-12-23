@@ -327,7 +327,7 @@ object StaticCatalogs {
                 "Everything in Free Explorer",
                 "Full AR educational flora & fauna overlays",
                 "AI personalized rule-based trek planner",
-                "Priority simulated SOS alert features"
+                "Priority SOS alert features"
             )
         ),
         SubscriptionPlanSpec(

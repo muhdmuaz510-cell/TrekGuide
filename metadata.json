@@ -1,6 +1,6 @@
 {
   "name": "TrekGuide",
-  "description": "Smart hiking, GPS navigation, local guide marketplace, safety beacon, and eco-rewards platform for Malaysian outdoor trails.",
+  "description": "Smart hiking, GPS navigation, local guide marketplace, safety beacon, and eco-rewards platform for Southeast Asian outdoor trails.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

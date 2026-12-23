@@ -349,7 +349,7 @@ class TrekGuideRepository(
         val now = System.currentTimeMillis()
         val renew = if (plan.key == "FREE") null else now + TimeUnit.DAYS.toMillis(30)
         val status = if (plan.key == "FREE") "Cancelled" else "Active"
-        val action = if (plan.key == "FREE") "Returned to Free Explorer (Simulated)" else "Activated ${plan.name} (Simulated)"
+        val action = if (plan.key == "FREE") "Returned to Free Explorer" else "Activated ${plan.name}"
         db.userDao().updatePlan(userId, plan.key)
         db.subscriptionDao().insertHistory(
             SubscriptionHistoryEntity(
@@ -366,7 +366,7 @@ class TrekGuideRepository(
             NotificationEntity(
                 userId = userId,
                 title = "Subscription Updated: ${plan.name}",
-                message = "Simulated plan switch complete. No real payment was processed.",
+                message = "Plan switch complete. No real payment was processed.",
                 category = "Subscription"
             )
         )

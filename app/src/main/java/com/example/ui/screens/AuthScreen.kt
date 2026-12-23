@@ -31,7 +31,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.example.data.DatabaseSeeder
 import com.example.ui.components.ScenicTrailArtwork
 import com.example.ui.components.TrekGuideEmblem
 import com.example.ui.theme.*
@@ -45,8 +44,8 @@ fun AuthScreen(
 ) {
     var isLoginMode by remember { mutableStateOf(true) }
     var fullName by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf(DatabaseSeeder.DEMO_EMAIL) }
-    var password by remember { mutableStateOf(DatabaseSeeder.DEMO_PASSWORD) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var rememberMe by remember { mutableStateOf(true) }
     var showPassword by remember { mutableStateOf(false) }
@@ -87,7 +86,7 @@ fun AuthScreen(
                             color = Color.White
                         )
                         Text(
-                            text = "TrekGuide LLP • Malaysia",
+                            text = "TrekGuide LLP • Southeast Asia",
                             style = MaterialTheme.typography.labelSmall,
                             color = LimeAccent
                         )
@@ -100,7 +99,7 @@ fun AuthScreen(
                         color = Color.White
                     )
                     Text(
-                        text = "Explore Smarter. Travel Greener.",
+                        text = "Explore Smarter. Travel Greener. Discover trails across Southeast Asia.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.86f)
                     )
@@ -269,13 +268,6 @@ fun AuthScreen(
                             Checkbox(checked = rememberMe, onCheckedChange = { rememberMe = it })
                             Text("Remember me", style = MaterialTheme.typography.bodyMedium)
                         }
-                        TextButton(onClick = {
-                            email = DatabaseSeeder.DEMO_EMAIL
-                            password = DatabaseSeeder.DEMO_PASSWORD
-                            onClearError()
-                        }) {
-                            Text("Fill Demo", style = MaterialTheme.typography.labelLarge)
-                        }
                     }
                 }
 
@@ -320,14 +312,14 @@ fun AuthScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = ForestGreen, modifier = Modifier.size(16.dp))
                             Text(
-                                "100% Local On-Device Account (Demo Ready)",
+                                "100% Local On-Device Account",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = ForestGreenDeep
                             )
                         }
                         Text(
-                            "Demo: ${DatabaseSeeder.DEMO_EMAIL} / ${DatabaseSeeder.DEMO_PASSWORD}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                            "Create an account to access TrekGuide and save your hikes locally on this device.",
+                            style = MaterialTheme.typography.bodySmall,
                             color = ForestGreenDeep.copy(alpha = 0.85f)
                         )
                     }
