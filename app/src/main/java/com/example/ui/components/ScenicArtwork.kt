@@ -39,6 +39,18 @@ fun ScenicTrailArtwork(
         "hibiscus" -> listOf(Color(0xFF3D1D24), Color(0xFF8A2E3B), Color(0xFFF29B7E), Color(0xFF1B4B35), Color(0xFF0E2C1F))
         "rafflesia" -> listOf(Color(0xFF2B1917), Color(0xFF6B2D24), Color(0xFFD9875D), Color(0xFF174430), Color(0xFF0D2419))
         "frim" -> listOf(Color(0xFF11392B), Color(0xFF34734E), Color(0xFFB7D879), Color(0xFF1B4B35), Color(0xFF0D291E))
+        "rinjani" -> listOf(Color(0xFF1A374D), Color(0xFF406882), Color(0xFF6998AB), Color(0xFF144552), Color(0xFF0B252E))
+        "bromo" -> listOf(Color(0xFF3B2820), Color(0xFF8C5332), Color(0xFFE9B384), Color(0xFF4A3125), Color(0xFF211612))
+        "ijen" -> listOf(Color(0xFF102A38), Color(0xFF1F6E78), Color(0xFF7BE3D6), Color(0xFF133A42), Color(0xFF0A1E24))
+        "inthanon" -> listOf(Color(0xFF283C4F), Color(0xFF608294), Color(0xFFF1E3CB), Color(0xFF2B4C41), Color(0xFF162A24))
+        "kradueng" -> listOf(Color(0xFF4A2525), Color(0xFF9C4D3B), Color(0xFFE8B07C), Color(0xFF2C4532), Color(0xFF16241B))
+        "krabi" -> listOf(Color(0xFF0E4D5C), Color(0xFF2E8A99), Color(0xFFBCE6D9), Color(0xFF1B5B4A), Color(0xFF0E3328))
+        "bukit_timah" -> listOf(Color(0xFF124734), Color(0xFF3E8E63), Color(0xFFC6E59F), Color(0xFF1B5139), Color(0xFF0E2C1F))
+        "macritchie" -> listOf(Color(0xFF16484E), Color(0xFF3A837B), Color(0xFFB5DFCA), Color(0xFF194B3E), Color(0xFF0B2922))
+        "fansipan" -> listOf(Color(0xFF22304A), Color(0xFF4B6684), Color(0xFFDCE5EB), Color(0xFF253C45), Color(0xFF122126))
+        "langbiang" -> listOf(Color(0xFF233B34), Color(0xFF4F7A61), Color(0xFFD9E3B8), Color(0xFF264739), Color(0xFF13261F))
+        "pulag" -> listOf(Color(0xFF27264D), Color(0xFF6E5773), Color(0xFFF2C6A0), Color(0xFF2A3B47), Color(0xFF131F26))
+        "apo" -> listOf(Color(0xFF2D2B24), Color(0xFF6C6348), Color(0xFFD5C47C), Color(0xFF2D3F2A), Color(0xFF152115))
         else -> listOf(Color(0xFF174B35), Color(0xFF4F8B5B), Color(0xFFB7D879), Color(0xFF1C4E37), Color(0xFF0D281D))
     }
 

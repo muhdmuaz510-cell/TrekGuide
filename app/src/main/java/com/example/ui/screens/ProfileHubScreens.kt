@@ -48,6 +48,7 @@ fun ProfileScreen(
     val level = StaticCatalogs.levelForPoints(user.ecoPoints)
 
     val menuItems = listOf(
+        Triple("Prayer Times & Qibla", "Always free • Offline compass & schedule", "prayer_qibla" to Icons.Default.Mosque),
         Triple("AI Trek Planner", "Rule-based personalized trails", "planner" to Icons.Default.AutoAwesome),
         Triple("AR Explorer", "Simulated flora & landmark scan", "ar_explorer" to Icons.Default.CameraAlt),
         Triple("Safety Beacon & SOS", "Alerts, checklist & wearable link", "safety" to Icons.Default.Sos),

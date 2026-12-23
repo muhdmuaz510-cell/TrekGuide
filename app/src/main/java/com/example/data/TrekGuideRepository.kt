@@ -423,8 +423,11 @@ class TrekGuideRepository(
                 score -= 18
             }
 
-            // State match
-            if (preferredState != "All States" && trail.state.equals(preferredState, ignoreCase = true)) {
+            // State / Country match
+            val trailCountry = StaticCatalogs.countryForState(trail.state)
+            if (preferredState != "All States" && preferredState != "All Regions" &&
+                (trail.state.equals(preferredState, ignoreCase = true) || trailCountry.equals(preferredState, ignoreCase = true))
+            ) {
                 score += 14
                 reasons += "located in $preferredState"
             }
@@ -440,11 +443,11 @@ class TrekGuideRepository(
 
             // Objective bonus
             when (objective) {
-                "Sunrise Views" -> if (trail.id in listOf("bukit_broga", "mount_kinabalu", "gunung_datuk")) {
+                "Sunrise Views" -> if (trail.id in listOf("bukit_broga", "mount_kinabalu", "gunung_datuk", "mount_bromo", "mount_pulag", "mount_rinjani", "kawah_ijen")) {
                     score += 10
                     reasons += "famous for sunrise vistas"
                 }
-                "Nature & Eco" -> if (trail.id in listOf("cameron_mossy", "frim_kepong", "penang_hill")) {
+                "Nature & Eco" -> if (trail.id in listOf("cameron_mossy", "frim_kepong", "penang_hill", "doi_inthanon", "macritchie_treetop", "bukit_timah", "langbiang")) {
                     score += 10
                     reasons += "rich rainforest biodiversity"
                 }

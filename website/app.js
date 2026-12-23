@@ -41,8 +41,24 @@
     ledang: ["#1F3834", "#4C6E58", "#BFD48E", "#224234", "#0E241C"],
     hibiscus: ["#3D1D24", "#8A2E3B", "#F29B7E", "#1B4B35", "#0E2C1F"],
     rafflesia: ["#2B1917", "#6B2D24", "#D9875D", "#174430", "#0D2419"],
-    frim: ["#11392B", "#34734E", "#B7D879", "#1B4B35", "#0D291E"]
+    frim: ["#11392B", "#34734E", "#B7D879", "#1B4B35", "#0D291E"],
+    rinjani: ["#1A374D", "#406882", "#6998AB", "#144552", "#0B252E"],
+    bromo: ["#3B2820", "#8C5332", "#E9B384", "#4A3125", "#211612"],
+    ijen: ["#102A38", "#1F6E78", "#7BE3D6", "#133A42", "#0A1E24"],
+    inthanon: ["#283C4F", "#608294", "#F1E3CB", "#2B4C41", "#162A24"],
+    kradueng: ["#4A2525", "#9C4D3B", "#E8B07C", "#2C4532", "#16241B"],
+    krabi: ["#0E4D5C", "#2E8A99", "#BCE6D9", "#1B5B4A", "#0E3328"],
+    bukit_timah: ["#124734", "#3E8E63", "#C6E59F", "#1B5139", "#0E2C1F"],
+    macritchie: ["#16484E", "#3A837B", "#B5DFCA", "#194B3E", "#0B2922"],
+    fansipan: ["#22304A", "#4B6684", "#DCE5EB", "#253C45", "#122126"],
+    langbiang: ["#233B34", "#4F7A61", "#D9E3B8", "#264739", "#13261F"],
+    pulag: ["#27264D", "#6E5773", "#F2C6A0", "#2A3B47", "#131F26"],
+    apo: ["#2D2B24", "#6C6348", "#D5C47C", "#2D3F2A", "#152115"]
   };
+
+  const countryFor = (st) => (D.FOREIGN_COUNTRIES.includes(st) ? st : "Malaysia");
+  const flagFor = (c) => ({ Malaysia: "🇲🇾", Indonesia: "🇮🇩", Thailand: "🇹🇭", Singapore: "🇸🇬", Vietnam: "🇻🇳", Philippines: "🇵🇭" }[c] || "🌏");
+  const fmtCoords = (lat, lng) => `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lng).toFixed(4)}° ${lng >= 0 ? "E" : "W"}`;
 
   function scenicSvg(theme, cls = "") {
     const p = PALETTES[theme] || PALETTES.broga;
@@ -137,7 +153,15 @@
   let state = (() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY));
-      if (saved && saved.users && saved.trails) return saved;
+      if (saved && saved.users && saved.trails) {
+        // Merge newly added cross-border trails into existing localStorage saves without losing user favorites/offline flags
+        for (const dt of D.TRAILS) {
+          if (!saved.trails.some((x) => x.id === dt.id)) {
+            saved.trails.push(JSON.parse(JSON.stringify(dt)));
+          }
+        }
+        return saved;
+      }
     } catch (_) {}
     return seedState();
   })();
@@ -147,6 +171,7 @@
   let page = "home";
   let authMode = "login";
   let navTab = "map";
+  let navCountry = "All Countries";
   let navTrailId = "bukit_broga";
   let navTimer = null;
   let navRunning = false;
@@ -154,11 +179,79 @@
   let navSec = 0;
   let navKm = 0;
   let liveCoords = null;
-  let exploreFilter = { q: "", state: "All States", diff: "All", dist: "Any", fav: false };
+  let exploreFilter = { q: "", country: "All Countries", diff: "All", dist: "Any", fav: false };
   let guideFilter = { tab: "list", q: "", loc: "All", maxPrice: 400 };
   let arState = { cat: "All", img: null, scanning: false, match: null, seed: 0 };
   let aiResults = [];
   let commTab = "feed";
+  let prayerState = { presetId: "kl", lat: 3.0956, lng: 101.6562, label: "🇲🇾 Kuala Lumpur / Bukit Gasing", tz: 8, tzLabel: "MYT", heading: 292, liveGps: false };
+
+  const KAABA_LAT = 21.422487, KAABA_LNG = 39.826206;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const toDeg = (r) => (r * 180) / Math.PI;
+  const sinD = (d) => Math.sin(toRad(d));
+  const cosD = (d) => Math.cos(toRad(d));
+  const tanD = (d) => Math.tan(toRad(d));
+  const fixA = (a) => a - 360 * Math.floor(a / 360);
+  const fixH = (h) => h - 24 * Math.floor(h / 24);
+  const qiblaBearing = (lat, lng) => {
+    const p1 = toRad(lat), p2 = toRad(KAABA_LAT), dl = toRad(KAABA_LNG - lng);
+    return (toDeg(Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl))) + 360) % 360;
+  };
+  const kaabaKm = (lat, lng) => {
+    const dLat = toRad(KAABA_LAT - lat), dLng = toRad(KAABA_LNG - lng);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat)) * Math.cos(toRad(KAABA_LAT)) * Math.sin(dLng / 2) ** 2;
+    return Math.round(6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  };
+  const cardinal = (deg) => ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
+  const shortDelta = (from, to) => { let d = (to - from) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; return d; };
+  function calcPrayerSchedule(lat, lng, tzHours = 8) {
+    const now = new Date();
+    const myt = new Date(now.getTime() + (now.getTimezoneOffset() + tzHours * 60) * 60000);
+    let y = myt.getFullYear(), m = myt.getMonth() + 1, day = myt.getDate();
+    const curMin = myt.getHours() * 60 + myt.getMinutes();
+    if (m <= 2) { y -= 1; m += 12; }
+    const A = Math.floor(y / 100), B = 2 - A + Math.floor(A / 4);
+    const jd = Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + day + B - 1524.5;
+    const d = jd - 2451545.0;
+    const g = fixA(357.529 + 0.98560028 * d);
+    const q = fixA(280.459 + 0.98564736 * d);
+    const L = fixA(q + 1.915 * sinD(g) + 0.02 * sinD(2 * g));
+    const e = 23.439 - 0.00000036 * d;
+    const ra = toDeg(Math.atan2(cosD(e) * sinD(L), cosD(L))) / 15;
+    const eqt = q / 15 - fixH(ra);
+    const decl = toDeg(Math.asin(sinD(e) * sinD(L)));
+    const noon = 12 + tzHours - lng / 15 - eqt;
+    const hA = (ang) => {
+      const r = Math.max(-1, Math.min(1, (-sinD(ang) - sinD(decl) * sinD(lat)) / (cosD(decl) * cosD(lat))));
+      return toDeg(Math.acos(r)) / 15;
+    };
+    const fmtClock = (hrs) => {
+      const tot = Math.round(fixH(hrs) * 60) % 1440;
+      const h24 = Math.floor(tot / 60), min = tot % 60;
+      return `${h24 % 12 || 12}:${String(min).padStart(2, "0")} ${h24 >= 12 ? "PM" : "AM"}`;
+    };
+    const toM = (hrs) => Math.round(fixH(hrs) * 60) % 1440;
+    const asrAng = -toDeg(Math.atan(1 / (1 + tanD(Math.abs(lat - decl)))));
+    const fajr = noon - hA(20) + 2 / 60;
+    const sunrise = noon - hA(0.833);
+    const dhuhr = noon + 2 / 60;
+    const asr = noon + hA(asrAng) + 2 / 60;
+    const maghrib = noon + hA(0.833) + 2 / 60;
+    const isha = noon + hA(18) + 2 / 60;
+    const entries = [
+      { key: "subuh", name: "Subuh", en: "Fajr", min: toM(fajr), time: fmtClock(fajr), solar: false },
+      { key: "syuruk", name: "Syuruk", en: "Sunrise", min: toM(sunrise), time: fmtClock(sunrise), solar: true },
+      { key: "zohor", name: "Zohor", en: "Dhuhr", min: toM(dhuhr), time: fmtClock(dhuhr), solar: false },
+      { key: "asar", name: "Asar", en: "Asr", min: toM(asr), time: fmtClock(asr), solar: false },
+      { key: "maghrib", name: "Maghrib", en: "Maghrib", min: toM(maghrib), time: fmtClock(maghrib), solar: false },
+      { key: "isyak", name: "Isyak", en: "Isha", min: toM(isha), time: fmtClock(isha), solar: false }
+    ];
+    const next = entries.find((x) => !x.solar && x.min > curMin);
+    const resolved = next || entries[0];
+    const minsLeft = next ? next.min - curMin : 1440 - curMin + entries[0].min;
+    return { entries, next: resolved, minsLeft, qibla: qiblaBearing(lat, lng), km: kaabaKm(lat, lng) };
+  }
 
   const user = () => state.users.find((u) => u.id === state.currentUserId) || null;
 
@@ -197,6 +290,7 @@
     { id: "profile", label: "Profile", ico: "◉" }
   ];
   const NAV_MORE = [
+    { id: "prayer", label: "Prayer & Qibla (Free)", ico: "☪" },
     { id: "planner", label: "AI Trek Planner", ico: "✦" },
     { id: "ar", label: "AR Explorer", ico: "◎" },
     { id: "safety", label: "Safety Beacon", ico: "⚠" },
@@ -315,6 +409,7 @@
       case "home": return viewHome(u);
       case "explore": return viewExplore();
       case "navigation": return viewNavigation();
+      case "prayer": return viewPrayer();
       case "safety": return viewSafety(u);
       case "ar": return viewAr();
       case "planner": return viewPlanner();
@@ -368,6 +463,20 @@
         ].map(([id, ico, lbl]) => `<button class="quick-btn" data-nav="${id}"><div class="quick-ico">${ico}</div><span>${lbl}</span></button>`).join("")}
       </div>
 
+      ${(() => {
+        const qp = calcPrayerSchedule(prayerState.lat, prayerState.lng, prayerState.tz);
+        return `<button class="card between wrap" style="cursor:pointer;text-align:left;background:var(--lime-soft);border-color:rgba(23,75,53,0.25);color:var(--text)" data-nav="prayer">
+          <div class="row">
+            <div class="quick-ico" style="background:var(--forest);color:#B7D879">☪</div>
+            <div>
+              <div class="row" style="gap:6px"><strong>Prayer & Qibla</strong><span class="badge" style="background:var(--forest);color:#B7D879">FREE</span></div>
+              <div class="small muted">Next: ${esc(qp.next.name)} ${esc(qp.next.time)} • Qibla ${Math.round(qp.qibla)}° ${cardinal(qp.qibla)}</div>
+            </div>
+          </div>
+          <strong style="color:var(--forest)">Open Compass →</strong>
+        </button>`;
+      })()}
+
       <div class="grid g-2">
         <div class="card stack">
           <div class="between"><h3>Upcoming Trek</h3><button class="btn ghost sm" data-nav="guides">Guides →</button></div>
@@ -395,12 +504,14 @@
   }
 
   function trailCardHtml(t) {
+    const c = countryFor(t.state);
+    const locTxt = c === t.state ? `${flagFor(c)} ${t.loc}, ${c}` : `${flagFor(c)} ${t.loc}, ${t.state}`;
     return `<div class="card trail-card" data-open-trail="${t.id}">
       <div class="trail-art">
         ${scenicSvg(t.theme)}
         <div class="top-left"><span class="badge ${t.diff.toLowerCase()}">${esc(t.diff)}</span>${t.offline ? `<span class="badge" style="background:rgba(0,0,0,0.6);color:#B7D879">Offline</span>` : ""}</div>
         <div class="top-right"><button class="icon-round" data-fav-trail="${t.id}" title="Favourite">${t.fav ? "♥" : "♡"}</button></div>
-        <div class="bottom-left"><strong class="font-display" style="font-size:18px">${esc(t.name)}</strong><div class="xs" style="opacity:.9">📍 ${esc(t.loc)}, ${esc(t.state)}</div></div>
+        <div class="bottom-left"><strong class="font-display" style="font-size:18px">${esc(t.name)}</strong><div class="xs" style="opacity:.9">${esc(locTxt)}</div></div>
       </div>
       <div class="stack" style="padding:14px;gap:6px">
         <div class="muted small" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(t.desc)}</div>
@@ -411,9 +522,10 @@
 
   function viewExplore() {
     const list = state.trails.filter((t) => {
+      const c = countryFor(t.state);
       const q = exploreFilter.q.trim().toLowerCase();
-      if (q && !(t.name + t.state + t.loc).toLowerCase().includes(q)) return false;
-      if (exploreFilter.state !== "All States" && t.state !== exploreFilter.state) return false;
+      if (q && !(t.name + t.state + t.loc + c).toLowerCase().includes(q)) return false;
+      if (exploreFilter.country !== "All Countries" && c !== exploreFilter.country) return false;
       if (exploreFilter.diff !== "All" && t.diff !== exploreFilter.diff) return false;
       if (exploreFilter.dist === "< 5 km" && t.km >= 5) return false;
       if (exploreFilter.dist === "5–10 km" && (t.km < 5 || t.km > 10)) return false;
@@ -422,22 +534,25 @@
       return true;
     });
     return `<div class="stack" style="gap:14px">
-      <div class="notice"><span>ℹ</span><span>Demonstration trail details—always verify current forestry permits and closures before hiking.</span></div>
+      <div class="notice"><span>ℹ</span><span>Cross-border trail maps across <strong>Malaysia, Indonesia, Thailand, Singapore, Vietnam & the Philippines</strong>. Demonstration details—verify local permits before hiking.</span></div>
       <div class="card stack">
         <div class="grid g-4">
-          <input class="input" id="ex-q" placeholder="Search trails..." value="${esc(exploreFilter.q)}" />
-          <select class="select" id="ex-state">${D.STATES.map((s) => `<option ${exploreFilter.state === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+          <input class="input" id="ex-q" placeholder="Search Kinabalu, Rinjani, Fansipan..." value="${esc(exploreFilter.q)}" />
+          <select class="select" id="ex-country">${D.COUNTRIES.map((c) => `<option value="${esc(c)}" ${exploreFilter.country === c ? "selected" : ""}>${c === "All Countries" ? "🌏 All Countries" : flagFor(c) + " " + esc(c)}</option>`).join("")}</select>
           <select class="select" id="ex-diff">${D.DIFFICULTIES.map((s) => `<option ${exploreFilter.diff === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
           <select class="select" id="ex-dist">${["Any", "< 5 km", "5–10 km", "> 10 km"].map((s) => `<option ${exploreFilter.dist === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
         </div>
-        <div class="between"><span class="small muted">${list.length} Malaysian trails found</span><button class="chip ${exploreFilter.fav ? "active" : ""}" id="ex-fav">♥ Saved Only</button></div>
+        <div class="row wrap">${D.COUNTRIES.map((c) => `<button class="chip ${exploreFilter.country === c ? "active" : ""}" data-excountry="${esc(c)}">${c === "All Countries" ? "All" : flagFor(c) + " " + esc(c)}</button>`).join("")}</div>
+        <div class="between"><span class="small muted">${list.length} hiking trail maps found across Malaysia & ASEAN</span><button class="chip ${exploreFilter.fav ? "active" : ""}" id="ex-fav">♥ Saved Only</button></div>
       </div>
       <div class="grid g-auto">${list.length ? list.map(trailCardHtml).join("") : `<div class="card muted">No trails match your filters.</div>`}</div>
     </div>`;
   }
 
   function viewNavigation() {
-    const t = state.trails.find((x) => x.id === navTrailId) || state.trails[0];
+    const countryTrails = navCountry === "All Countries" ? state.trails : state.trails.filter((x) => countryFor(x.state) === navCountry);
+    const t = countryTrails.find((x) => x.id === navTrailId) || state.trails.find((x) => x.id === navTrailId) || countryTrails[0] || state.trails[0];
+    const tc = countryFor(t.state);
     const prog = Math.min(1, navKm / Math.max(0.5, t.km));
     const spd = navSec > 0 ? (navKm / (navSec / 3600)).toFixed(1) : "0.0";
     const elev = Math.round(t.elev * (0.25 + 0.75 * prog));
@@ -446,7 +561,7 @@
     const lt = prog * (cps.length - 1) - idx;
     const hx = cps[idx][0] + (cps[idx + 1][0] - cps[idx][0]) * lt;
     const hy = cps[idx][1] + (cps[idx + 1][1] - cps[idx][1]) * lt;
-    const coord = liveCoords ? `${liveCoords.lat.toFixed(4)}, ${liveCoords.lng.toFixed(4)}` : `${(t.lat + prog * 0.01).toFixed(4)}, ${(t.lng + prog * 0.008).toFixed(4)}`;
+    const coord = liveCoords ? fmtCoords(liveCoords.lat, liveCoords.lng) : fmtCoords(t.lat + prog * 0.01, t.lng + prog * 0.008);
 
     return `<div class="stack" style="gap:16px">
       <div class="tabs">
@@ -454,10 +569,14 @@
         <button class="tab ${navTab === "offline" ? "active" : ""}" data-navtab="offline">Offline Maps</button>
         <button class="tab ${navTab === "terrain" ? "active" : ""}" data-navtab="terrain">Terrain Guide</button>
       </div>
+      <div class="row wrap">${D.COUNTRIES.map((c) => `<button class="chip ${navCountry === c ? "active" : ""}" data-navcountry="${esc(c)}">${c === "All Countries" ? "🌏 All" : flagFor(c) + " " + esc(c)}</button>`).join("")}</div>
       ${navTab === "map" ? `
         <div class="between wrap">
-          <select class="select" id="nav-trail" style="max-width:300px" ${navRunning ? "disabled" : ""}>${state.trails.map((x) => `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
-          <button class="btn outline sm" id="req-gps">◎ Request Browser GPS</button>
+          <select class="select" id="nav-trail" style="max-width:340px" ${navRunning ? "disabled" : ""}>${countryTrails.map((x) => { const xc = countryFor(x.state); return `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${flagFor(xc)} ${esc(x.name)}</option>`; }).join("")}</select>
+          <div class="row wrap">
+            <button class="btn outline sm" data-nav="prayer">☪ Qibla & Prayer (Free)</button>
+            <button class="btn outline sm" id="req-gps">◎ Request Browser GPS</button>
+          </div>
         </div>
         <div class="map-wrap">
           <svg viewBox="0 0 600 320" preserveAspectRatio="xMidYMid slice">
@@ -468,7 +587,7 @@
             ${cps.map((c) => `<circle cx="${c[0]}" cy="${c[1]}" r="8" fill="#fff"/><circle cx="${c[0]}" cy="${c[1]}" r="5.5" fill="${c[3]}"/><text x="${c[0]}" y="${c[1] + 20}" font-size="11" text-anchor="middle" font-weight="700" fill="#173828">${c[2]}</text>`).join("")}
             <circle cx="${hx}" cy="${hy}" r="14" fill="#1F66FF" opacity="0.24"/><circle cx="${hx}" cy="${hy}" r="8" fill="#fff"/><circle cx="${hx}" cy="${hy}" r="5.5" fill="#1F66FF"/>
           </svg>
-          <div class="map-banner"><div class="badge lime">↗</div><div><strong class="small">${esc(t.name)}</strong><div class="xs mono" style="color:#B7D879">${coord} ${liveCoords ? "(Live GPS)" : "(Simulated Demo)"}</div></div></div>
+          <div class="map-banner"><div class="badge lime">↗</div><div><strong class="small">${flagFor(tc)} ${esc(t.name)}</strong><div class="xs mono" style="color:#B7D879">${coord} ${liveCoords ? "(Live GPS)" : "(Simulated Demo)"}</div></div></div>
         </div>
         <div class="grid g-4">
           <div class="stat-tile"><div class="stat-val">${navKm.toFixed(2)} km</div><div class="stat-lbl">Distance</div></div>
@@ -480,8 +599,8 @@
           ${!navRunning ? `<button class="btn" id="nav-start">▶ Start Hiking Session</button>` : `<button class="btn outline" id="nav-pause">${navPaused ? "▶ Resume" : "⏸ Pause"}</button><button class="btn danger" id="nav-stop">■ Finish & Save Summary</button>`}
         </div>
       ` : navTab === "offline" ? `
-        <div class="notice"><span>ℹ</span><span>Locally saved sample route bundles persist in <span class="mono">localStorage</span> (${state.trails.filter((x) => x.offline).length} saved).</span></div>
-        <div class="stack">${state.trails.map((x) => `<div class="card between"><div><strong>${esc(x.name)}</strong><div class="xs muted">${esc(x.state)} • ${x.sizeMb} MB • ${x.offline ? "Available offline" : "Not downloaded"}</div></div><button class="btn ${x.offline ? "outline" : ""} sm" data-offline="${x.id}">${x.offline ? "Remove" : "Save Locally"}</button></div>`).join("")}</div>
+        <div class="notice"><span>ℹ</span><span>Locally saved sample route bundles across Malaysia & ASEAN persist in <span class="mono">localStorage</span> (${state.trails.filter((x) => x.offline).length} of ${state.trails.length} saved).</span></div>
+        <div class="stack">${countryTrails.map((x) => { const xc = countryFor(x.state); return `<div class="card between"><div><strong>${flagFor(xc)} ${esc(x.name)}</strong><div class="xs muted">${esc(x.state)} • ${x.sizeMb} MB • ${x.offline ? "Available offline" : "Not downloaded"}</div></div><button class="btn ${x.offline ? "outline" : ""} sm" data-offline="${x.id}">${x.offline ? "Remove" : "Save Locally"}</button></div>`; }).join("")}</div>
       ` : `
         <div class="grid g-2">
           ${[
@@ -492,6 +611,138 @@
           ].map(([lvl, txt]) => `<div class="card stack"><div><span class="badge ${lvl.toLowerCase()}">${lvl}</span></div><p class="small" style="margin:0">${txt}</p></div>`).join("")}
         </div>
       `}
+    </div>`;
+  }
+
+  function viewPrayer() {
+    const qp = calcPrayerSchedule(prayerState.lat, prayerState.lng, prayerState.tz);
+    const hrsLeft = Math.floor(qp.minsLeft / 60);
+    const mLeft = qp.minsLeft % 60;
+    const countdown = hrsLeft > 0 ? `${hrsLeft}h ${mLeft}m` : `${mLeft}m`;
+    const diff = shortDelta(prayerState.heading, qp.qibla);
+    const aligned = Math.abs(diff) <= 5;
+    const statusText = aligned
+      ? "Facing Qibla — Ready to pray"
+      : diff > 0
+      ? `Turn right ${Math.round(diff)}°`
+      : `Turn left ${Math.round(Math.abs(diff))}°`;
+    const ticks = Array.from({ length: 36 }, (_, i) => {
+      const a = i * 10;
+      const major = a % 30 === 0;
+      const y1 = major ? 18 : 22;
+      const y2 = 30;
+      return `<line x1="130" y1="${y1}" x2="130" y2="${y2}" stroke="${a === 0 ? "#D93B30" : "currentColor"}" stroke-width="${major ? 2.2 : 1}" opacity="${a === 0 ? 1 : major ? 0.65 : 0.3}" transform="rotate(${a} 130 130)"/>`;
+    }).join("");
+    return `<div class="stack" style="gap:16px">
+      <div class="card dark-forest stack" style="gap:12px">
+        <div class="between wrap">
+          <div>
+            <div class="row" style="gap:8px">
+              <span class="badge lime">ALWAYS FREE</span>
+              <span class="xs" style="color:var(--lime);font-weight:700">OFFLINE ASTRONOMICAL CALC</span>
+            </div>
+            <h2 style="margin-top:6px">Prayer Times & Qibla</h2>
+            <div class="small" style="opacity:.82">📍 ${esc(prayerState.label)} (${fmtCoords(prayerState.lat, prayerState.lng)})</div>
+          </div>
+          <div style="text-align:right">
+            <div class="xs" style="opacity:.75">NEXT PRAYER</div>
+            <div class="font-display" style="font-size:26px;font-weight:800;color:var(--lime)">${esc(qp.next.name)}</div>
+            <div class="small mono">${esc(qp.next.time)} • in ${countdown}</div>
+          </div>
+        </div>
+        <div class="grid g-3">
+          <div class="stat-tile" style="background:rgba(255,255,255,0.1);border:none;color:#fff">
+            <div class="stat-val">${Math.round(qp.qibla)}° ${cardinal(qp.qibla)}</div>
+            <div class="xs" style="opacity:.8">Qibla Bearing</div>
+          </div>
+          <div class="stat-tile" style="background:rgba(255,255,255,0.1);border:none;color:#fff">
+            <div class="stat-val">${qp.km.toLocaleString()} km</div>
+            <div class="xs" style="opacity:.8">Distance to Makkah</div>
+          </div>
+          <div class="stat-tile" style="background:rgba(255,255,255,0.1);border:none;color:#fff">
+            <div class="stat-val">${prayerState.liveGps ? "Live GPS" : "Preset"}</div>
+            <div class="xs" style="opacity:.8">Coordinate Source</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card between wrap" style="gap:12px">
+        <div style="flex:1;min-width:220px">
+          <label class="label" for="pq-preset">Trail / Region Coordinates</label>
+          <select class="select" id="pq-preset">
+            ${D.PRAYER_PRESETS.map((p) => `<option value="${esc(p.id)}" ${!prayerState.liveGps && prayerState.presetId === p.id ? "selected" : ""}>${esc(p.label)}</option>`).join("")}
+          </select>
+        </div>
+        <button class="btn outline" id="pq-gps" style="align-self:flex-end">◎ Use Current GPS</button>
+      </div>
+
+      <div class="grid g-2">
+        <div class="card stack" style="align-items:center;text-align:center;gap:12px">
+          <div class="between" style="width:100%">
+            <h3>Qibla Compass</h3>
+            <span class="badge ${aligned ? "easy" : ""}" id="pq-status">${esc(statusText)}</span>
+          </div>
+          <svg viewBox="0 0 260 260" style="width:100%;max-width:260px;height:auto" role="img" aria-label="Qibla compass dial showing ${Math.round(qp.qibla)} degrees ${cardinal(qp.qibla)}">
+            <circle cx="130" cy="130" r="118" fill="var(--surface-alt)" stroke="var(--border)" stroke-width="2"/>
+            <polygon points="130,6 122,18 138,18" fill="#174B35"/>
+            <g id="pq-dial-rot" transform="rotate(${-prayerState.heading} 130 130)">
+              ${ticks}
+              <text x="130" y="48" font-size="14" font-weight="800" text-anchor="middle" fill="#D93B30">N</text>
+              <text x="212" y="135" font-size="13" font-weight="700" text-anchor="middle" fill="var(--muted)">E</text>
+              <text x="130" y="222" font-size="13" font-weight="700" text-anchor="middle" fill="var(--muted)">S</text>
+              <text x="48" y="135" font-size="13" font-weight="700" text-anchor="middle" fill="var(--muted)">W</text>
+              <g transform="rotate(${qp.qibla} 130 130)">
+                <line x1="130" y1="130" x2="130" y2="38" stroke="#174B35" stroke-width="5" stroke-linecap="round"/>
+                <polygon points="130,26 121,44 139,44" fill="#174B35"/>
+                <rect x="121" y="54" width="18" height="18" rx="3" fill="#0E3323" stroke="#B7D879" stroke-width="2"/>
+                <line x1="121" y1="60" x2="139" y2="60" stroke="#B7D879" stroke-width="1.5"/>
+              </g>
+            </g>
+            <circle cx="130" cy="130" r="10" fill="#B7D879" stroke="#174B35" stroke-width="3"/>
+          </svg>
+          <div style="width:100%">
+            <div class="between small" style="margin-bottom:4px">
+              <span class="muted">Simulated Heading (Compass Fallback)</span>
+              <strong class="mono" id="pq-h-val">${Math.round(prayerState.heading)}° ${cardinal(prayerState.heading)}</strong>
+            </div>
+            <input type="range" id="pq-heading" min="0" max="360" value="${Math.round(prayerState.heading)}" style="width:100%" aria-label="Adjust phone heading" />
+            <div class="xs muted" style="margin-top:4px">Align the green Kaaba pointer with the top marker. Use the TrekGuide Android app for live magnetometer compass & haptic lock.</div>
+          </div>
+        </div>
+
+        <div class="card stack" style="gap:10px">
+          <div class="between">
+            <h3>Today's Schedule (${esc(prayerState.tzLabel)})</h3>
+            <span class="badge">Shafi'i • +2m ihtiyat</span>
+          </div>
+          ${qp.entries.map((e) => {
+            const isNext = e.key === qp.next.key;
+            return `<div class="between" style="padding:11px 14px;border-radius:12px;border:1px solid ${isNext ? "var(--forest)" : "var(--border)"};background:${isNext ? "var(--lime-soft)" : "var(--surface-alt)"}">
+              <div>
+                <div class="row" style="gap:6px">
+                  <strong>${esc(e.name)}</strong>
+                  <span class="xs muted">${esc(e.en)}</span>
+                  ${isNext ? `<span class="badge" style="background:var(--forest);color:#B7D879">NEXT</span>` : e.solar ? `<span class="badge gold">Solar</span>` : ""}
+                </div>
+              </div>
+              <strong class="mono" style="font-size:15px">${esc(e.time)}</strong>
+            </div>`;
+          }).join("")}
+          <div class="notice" style="margin-top:4px">
+            <span>ℹ</span>
+            <span>Times are computed offline (Fajr 20°, Isha 18°, UTC+8) for trail use without signal. Verify official zone times via <strong>JAKIM / e-Solat</strong> when back online.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card stack">
+        <h3>Trail Prayer Tips for Muslim Hikers</h3>
+        <div class="grid g-3 small">
+          <div style="padding:10px;border-radius:12px;background:var(--surface-alt)"><strong>Portable Mat & Water</strong><div class="muted">Pack a lightweight pocket sejadah and an extra 500 ml bottle or spray bottle for wuduk.</div></div>
+          <div style="padding:10px;border-radius:12px;background:var(--surface-alt)"><strong>Safe Flat Ground</strong><div class="muted">Step off narrow ridges or slippery roots before praying; choose shaded rest stops or checkpoints.</div></div>
+          <div style="padding:10px;border-radius:12px;background:var(--surface-alt)"><strong>Check Magnetic Interference</strong><div class="muted">Keep phones away from trekking poles, headlamps, or steel summit markers when calibrating compasses.</div></div>
+        </div>
+      </div>
     </div>`;
   }
 
@@ -552,14 +803,14 @@
 
   function viewPlanner() {
     return `<div class="stack" style="gap:16px">
-      <div class="notice"><span>ℹ</span><span><strong>Rule-Based Engine:</strong> Transparent local scoring across Malaysian trail metadata—no live AI API required.</span></div>
+      <div class="notice"><span>ℹ</span><span><strong>Rule-Based Engine:</strong> Transparent local scoring across Malaysia & ASEAN trail metadata—no live AI API required.</span></div>
       <form id="ai-form" class="card grid g-3">
         <div><label class="label">Fitness Level</label><select class="select" name="fit"><option>Beginner</option><option selected>Intermediate</option><option>Advanced</option></select></div>
         <div><label class="label">Experience</label><select class="select" name="exp"><option>First-time hiker</option><option selected>Occasional hiker</option><option>Regular hiker</option><option>Experienced climber</option></select></div>
         <div><label class="label">Preferred Difficulty</label><select class="select" name="diff">${D.DIFFICULTIES.map((d) => `<option>${d}</option>`).join("")}</select></div>
-        <div><label class="label">Available Hours</label><input class="input" type="number" name="hrs" min="1" max="14" value="3" /></div>
-        <div><label class="label">Preferred Location</label><select class="select" name="state">${D.STATES.map((s) => `<option>${s}</option>`).join("")}</select></div>
-        <div><label class="label">Preferred Distance (km)</label><input class="input" type="number" name="km" min="2" max="18" value="5" /></div>
+        <div><label class="label">Available Hours</label><input class="input" type="number" name="hrs" min="1" max="20" value="3" /></div>
+        <div><label class="label">Preferred State / Country</label><select class="select" name="state">${D.ALL_REGIONS.map((s) => `<option>${esc(s)}</option>`).join("")}</select></div>
+        <div><label class="label">Preferred Distance (km)</label><input class="input" type="number" name="km" min="2" max="28" value="5" /></div>
         <div style="grid-column:1/-1"><label class="label">Objective</label><select class="select" name="obj"><option>Sunrise Views</option><option>Nature & Eco</option><option>Fitness Climb</option><option>Summit Challenge</option></select></div>
         <div class="row" style="grid-column:1/-1">
           <button class="btn" type="submit">✦ Generate Recommendations</button>
@@ -742,8 +993,10 @@
     document.querySelectorAll("[data-open-trail]").forEach((c) => c.addEventListener("click", () => {
       const t = state.trails.find((x) => x.id === c.dataset.openTrail);
       if (!t) return;
+      const tc = countryFor(t.state);
+      const tloc = tc === t.state ? `${flagFor(tc)} ${t.loc}, ${tc}` : `${flagFor(tc)} ${t.loc}, ${t.state}`;
       openModal(`<div class="stack" style="gap:12px">
-        <div class="trail-art" style="border-radius:16px">${scenicSvg(t.theme)}<div class="bottom-left"><h2 style="font-size:22px">${esc(t.name)}</h2><div class="xs">${esc(t.loc)}, ${esc(t.state)}</div></div></div>
+        <div class="trail-art" style="border-radius:16px">${scenicSvg(t.theme)}<div class="bottom-left"><h2 style="font-size:22px">${esc(t.name)}</h2><div class="xs">${esc(tloc)} • ${fmtCoords(t.lat, t.lng)}</div></div></div>
         <div class="row wrap"><span class="badge ${t.diff.toLowerCase()}">${esc(t.diff)}</span><span class="badge gold">★ ${t.rating}</span><span class="small">${t.km} km • ${fmtMins(t.mins)} • ${t.elev}m</span></div>
         <p class="small" style="margin:0">${esc(t.desc)}</p>
         <div class="small"><strong>Equipment:</strong> ${esc(t.equip.join(", "))}</div>
@@ -764,13 +1017,22 @@
       const el = document.getElementById("ex-q");
       if (el) { el.focus(); el.setSelectionRange(pos, pos); }
     });
-    document.getElementById("ex-state")?.addEventListener("change", (e) => { exploreFilter.state = e.target.value; render(); });
+    document.getElementById("ex-country")?.addEventListener("change", (e) => { exploreFilter.country = e.target.value; render(); });
+    document.querySelectorAll("[data-excountry]").forEach((b) => b.addEventListener("click", () => { exploreFilter.country = b.dataset.excountry; render(); }));
     document.getElementById("ex-diff")?.addEventListener("change", (e) => { exploreFilter.diff = e.target.value; render(); });
     document.getElementById("ex-dist")?.addEventListener("change", (e) => { exploreFilter.dist = e.target.value; render(); });
     document.getElementById("ex-fav")?.addEventListener("click", () => { exploreFilter.fav = !exploreFilter.fav; render(); });
 
     // Navigation bindings
     document.querySelectorAll("[data-navtab]").forEach((b) => b.addEventListener("click", () => { navTab = b.dataset.navtab; render(); }));
+    document.querySelectorAll("[data-navcountry]").forEach((b) => b.addEventListener("click", () => {
+      navCountry = b.dataset.navcountry;
+      const list = navCountry === "All Countries" ? state.trails : state.trails.filter((x) => countryFor(x.state) === navCountry);
+      if (!navRunning && list.length && !list.some((x) => x.id === navTrailId)) {
+        navTrailId = list[0].id; navKm = 0; navSec = 0;
+      }
+      render();
+    }));
     document.getElementById("nav-trail")?.addEventListener("change", (e) => { navTrailId = e.target.value; navKm = 0; navSec = 0; render(); });
     document.getElementById("req-gps")?.addEventListener("click", () => {
       if (!navigator.geolocation) return toast("Browser GPS not supported; using demo coords.");
@@ -840,6 +1102,31 @@
       save(); render();
     }));
 
+    // Prayer & Qibla bindings
+    document.getElementById("pq-preset")?.addEventListener("change", (e) => {
+      const p = D.PRAYER_PRESETS.find((x) => x.id === e.target.value);
+      if (p) { prayerState.presetId = p.id; prayerState.lat = p.lat; prayerState.lng = p.lng; prayerState.label = p.label; prayerState.tz = p.tz || 8; prayerState.tzLabel = p.tzLabel || "MYT"; prayerState.liveGps = false; render(); }
+    });
+    document.getElementById("pq-gps")?.addEventListener("click", () => {
+      if (!navigator.geolocation) return toast("GPS not supported; using trail preset.");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => { prayerState.lat = pos.coords.latitude; prayerState.lng = pos.coords.longitude; prayerState.label = "Current Trail GPS"; prayerState.liveGps = true; toast("Updated for live GPS!"); render(); },
+        () => toast("Location denied; using selected preset.")
+      );
+    });
+    document.getElementById("pq-heading")?.addEventListener("input", (e) => {
+      prayerState.heading = +e.target.value;
+      const needle = document.getElementById("pq-dial-rot");
+      const hTxt = document.getElementById("pq-h-val");
+      const statusTxt = document.getElementById("pq-status");
+      const qb = qiblaBearing(prayerState.lat, prayerState.lng);
+      const diff = shortDelta(prayerState.heading, qb);
+      const aligned = Math.abs(diff) <= 5;
+      if (needle) needle.setAttribute("transform", `rotate(${-prayerState.heading} 130 130)`);
+      if (hTxt) hTxt.textContent = `${Math.round(prayerState.heading)}° ${cardinal(prayerState.heading)}`;
+      if (statusTxt) statusTxt.textContent = aligned ? "Facing Qibla — Ready to pray" : diff > 0 ? `Turn right ${Math.round(diff)}°` : `Turn left ${Math.round(Math.abs(diff))}°`;
+    });
+
     // AR bindings
     const runAr = () => {
       arState.scanning = true; arState.seed += 1; render();
@@ -870,10 +1157,12 @@
         const target = diff !== "All" ? diff : fit === "Beginner" ? "Easy" : fit === "Intermediate" ? "Moderate" : "Difficult";
         if (tr.diff === target) { score += 22; reasons.push(`matches ${target} comfort`); }
         if (tr.mins <= hrs * 60) { score += 16; reasons.push(`fits inside ${hrs}h`); } else score -= 12;
-        if (st !== "All States" && tr.state === st) { score += 14; reasons.push(`in ${st}`); }
+        const tc = countryFor(tr.state);
+        if (st !== "All States" && st !== "All Regions" && (tr.state === st || tc === st)) { score += 14; reasons.push(`in ${st}`); }
         if (Math.abs(tr.km - km) <= 2.5) { score += 10; reasons.push(`near ${km} km goal`); }
-        if (obj === "Sunrise Views" && ["bukit_broga", "mount_kinabalu", "gunung_datuk"].includes(tr.id)) { score += 10; reasons.push("famous sunrise view"); }
-        return { trail: tr, score: Math.min(99, Math.max(35, score)), reason: reasons.length ? `Recommended because it ${reasons.join(", ")}.` : "Balanced scenic Malaysian trail.", fit, obj };
+        if (obj === "Sunrise Views" && ["bukit_broga", "mount_kinabalu", "gunung_datuk", "mount_bromo", "mount_pulag", "mount_rinjani", "kawah_ijen"].includes(tr.id)) { score += 10; reasons.push("famous sunrise view"); }
+        if (obj === "Nature & Eco" && ["cameron_mossy", "frim_kepong", "penang_hill", "doi_inthanon", "macritchie_treetop", "bukit_timah", "langbiang"].includes(tr.id)) { score += 10; reasons.push("rich biodiversity"); }
+        return { trail: tr, score: Math.min(99, Math.max(35, score)), reason: reasons.length ? `Recommended because it ${reasons.join(", ")}.` : "Balanced scenic Southeast Asian trail.", fit, obj };
       }).sort((a, b) => b.score - a.score).slice(0, 3);
       render();
     });

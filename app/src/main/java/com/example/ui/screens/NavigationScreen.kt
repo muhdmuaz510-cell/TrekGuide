@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.data.StaticCatalogs
 import com.example.data.TrailEntity
 import com.example.ui.components.*
 import com.example.ui.theme.*
@@ -66,10 +67,16 @@ fun NavigationScreen(
     selectedTrailId: String,
     onSelectTrail: (String) -> Unit,
     onToggleOffline: (TrailEntity) -> Unit,
-    onSaveSession: (TrailEntity, Double, Long, Int, String, String, (List<String>) -> Unit) -> Unit
+    onSaveSession: (TrailEntity, Double, Long, Int, String, String, (List<String>) -> Unit) -> Unit,
+    onOpenPrayerQibla: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val activeTrail = trails.firstOrNull { it.id == selectedTrailId } ?: trails.firstOrNull()
+    var selectedCountry by remember { mutableStateOf("All Countries") }
+    val countryTrails = remember(trails, selectedCountry) {
+        if (selectedCountry == "All Countries") trails
+        else trails.filter { StaticCatalogs.countryForState(it.state) == selectedCountry }
+    }
+    val activeTrail = trails.firstOrNull { it.id == selectedTrailId } ?: countryTrails.firstOrNull() ?: trails.firstOrNull()
 
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Live Map, 1 = Offline Maps, 2 = Terrain Guide
     var isTracking by remember { mutableStateOf(false) }
@@ -167,21 +174,53 @@ fun NavigationScreen(
                         Text("Smart Navigation", style = MaterialTheme.typography.headlineMedium)
                         Text(gpsStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }
-                    FilledTonalIconButton(
-                        onClick = {
-                            permLauncher.launch(
-                                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                            )
-                        },
-                        modifier = Modifier.testTag("nav_request_gps_button")
-                    ) {
-                        Icon(Icons.Default.MyLocation, contentDescription = "Request GPS permission")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilledTonalIconButton(
+                            onClick = onOpenPrayerQibla,
+                            modifier = Modifier.testTag("nav_prayer_qibla_button")
+                        ) {
+                            Icon(Icons.Default.Mosque, contentDescription = "Open Prayer Times and Qibla compass")
+                        }
+                        FilledTonalIconButton(
+                            onClick = {
+                                permLauncher.launch(
+                                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                                )
+                            },
+                            modifier = Modifier.testTag("nav_request_gps_button")
+                        ) {
+                            Icon(Icons.Default.MyLocation, contentDescription = "Request GPS permission")
+                        }
+                    }
+                }
+
+                // Country Filter Chips
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(StaticCatalogs.countries) { country ->
+                        val chipLabel = if (country == "All Countries") "All" else "${StaticCatalogs.flagForCountry(country)} $country"
+                        FilterChip(
+                            selected = selectedCountry == country,
+                            onClick = {
+                                selectedCountry = country
+                                val nextList = if (country == "All Countries") trails else trails.filter { StaticCatalogs.countryForState(it.state) == country }
+                                if (!isTracking && nextList.isNotEmpty() && nextList.none { it.id == activeTrail?.id }) {
+                                    val first = nextList.first()
+                                    onSelectTrail(first.id)
+                                    distanceKm = 0.0
+                                    elapsedSeconds = 0L
+                                    progressFraction = 0f
+                                    elevationM = (first.elevationM * 0.25).toInt()
+                                }
+                            },
+                            label = { Text(chipLabel) }
+                        )
                     }
                 }
 
                 // Trail Switcher Chips
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(trails, key = { it.id }) { t ->
+                    items(countryTrails, key = { it.id }) { t ->
+                        val flag = StaticCatalogs.flagForCountry(StaticCatalogs.countryForState(t.state))
                         FilterChip(
                             selected = t.id == activeTrail?.id,
                             onClick = {
@@ -193,7 +232,7 @@ fun NavigationScreen(
                                     elevationM = (t.elevationM * 0.25).toInt()
                                 }
                             },
-                            label = { Text(t.name.substringBefore(" (")) }
+                            label = { Text("$flag ${t.name.substringBefore(" (")}") }
                         )
                     }
                 }
@@ -277,8 +316,9 @@ fun NavigationScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                val trailCountry = StaticCatalogs.countryForState(activeTrail.state)
                                 Text(
-                                    text = "${activeTrail.name} • ${String.format(Locale.US, "%.4f, %.4f", currentLat, currentLng)}",
+                                    text = "${StaticCatalogs.flagForCountry(trailCountry)} ${activeTrail.name} • ${StaticCatalogs.formatCoordinates(currentLat, currentLng)}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
                                     color = LimeAccent,
                                     maxLines = 1,
@@ -419,7 +459,8 @@ fun NavigationScreen(
                 Spacer(Modifier.height(10.dp))
             }
 
-            items(trails, key = { "off_${it.id}" }) { trail ->
+            items(countryTrails, key = { "off_${it.id}" }) { trail ->
+                val trailCountry = StaticCatalogs.countryForState(trail.state)
                 Surface(
                     modifier = Modifier
                         .padding(horizontal = 20.dp, vertical = 5.dp)
@@ -447,7 +488,7 @@ fun NavigationScreen(
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(trail.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${StaticCatalogs.flagForCountry(trailCountry)} ${trail.name}", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 "${trail.state} • ${trail.offlineSizeMb} MB • ${if (trail.isOfflineSaved) "Available offline" else "Tap to save locally"}",
                                 style = MaterialTheme.typography.bodySmall,

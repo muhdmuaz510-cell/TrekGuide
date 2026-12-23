@@ -58,6 +58,16 @@ data class AiTrailRecommendation(
 )
 
 object StaticCatalogs {
+    val foreignCountries = listOf(
+        "Indonesia",
+        "Thailand",
+        "Singapore",
+        "Vietnam",
+        "Philippines"
+    )
+
+    val countries = listOf("All Countries", "Malaysia") + foreignCountries
+
     val malaysianStates = listOf(
         "All States",
         "Selangor",
@@ -68,6 +78,27 @@ object StaticCatalogs {
         "Penang",
         "Johor"
     )
+
+    val allRegions = listOf("All Regions") + malaysianStates.drop(1) + foreignCountries
+
+    fun countryForState(state: String): String =
+        if (state in foreignCountries) state else "Malaysia"
+
+    fun flagForCountry(country: String): String = when (country) {
+        "Malaysia" -> "🇲🇾"
+        "Indonesia" -> "🇮🇩"
+        "Thailand" -> "🇹🇭"
+        "Singapore" -> "🇸🇬"
+        "Vietnam" -> "🇻🇳"
+        "Philippines" -> "🇵🇭"
+        else -> "🌏"
+    }
+
+    fun formatCoordinates(lat: Double, lng: Double): String {
+        val ns = if (lat >= 0) "N" else "S"
+        val ew = if (lng >= 0) "E" else "W"
+        return String.format(java.util.Locale.US, "%.4f° %s, %.4f° %s", kotlin.math.abs(lat), ns, kotlin.math.abs(lng), ew)
+    }
 
     val difficulties = listOf("All", "Easy", "Moderate", "Difficult", "Extreme")
 
@@ -280,9 +311,10 @@ object StaticCatalogs {
             priceMonthlyRm = 0.0,
             tagline = "Essential trail discovery & local history tracking",
             features = listOf(
-                "Basic offline trail maps",
-                "Basic Malaysian hiking route information",
-                "Trail search, filters & favourites",
+                "Prayer Times & Qibla Compass (Always Free, Offline)",
+                "Malaysia & ASEAN offline trail maps (6 countries)",
+                "Cross-border route information & permits",
+                "Trail search, country filters & favourites",
                 "Basic hiking session history"
             )
         ),

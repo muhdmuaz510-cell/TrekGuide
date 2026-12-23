@@ -281,6 +281,64 @@ fun HomeScreen(
                     }
                 }
             }
+            Spacer(Modifier.height(16.dp))
+            // Always-Free Muslim Prayer Times & Qibla shortcut
+            val quickPrayer = PrayerQiblaCalculator.calculateSchedule("Kuala Lumpur", 3.0956, 101.6562)
+            Surface(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable { onNavigate("prayer_qibla") }
+                    .testTag("home_prayer_qibla_card"),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                border = androidx.compose.foundation.BorderStroke(1.dp, ForestGreen.copy(alpha = 0.25f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(ForestGreen),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Mosque, contentDescription = null, tint = LimeAccent, modifier = Modifier.size(22.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Prayer & Qibla",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                            Surface(color = ForestGreen, shape = RoundedCornerShape(50)) {
+                                Text(
+                                    text = "FREE",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = LimeAccent,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Next: ${quickPrayer.nextPrayer?.nameMalay} ${quickPrayer.nextPrayer?.formattedTime} • Qibla ${quickPrayer.qiblaBearingDeg.toInt()}° WNW",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Open Prayer & Qibla", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
             Spacer(Modifier.height(22.dp))
         }
 

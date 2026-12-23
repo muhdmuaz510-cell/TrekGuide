@@ -32,17 +32,19 @@ fun ExploreScreen(
     onStartNavForTrail: (String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
-    var selectedState by remember { mutableStateOf("All States") }
+    var selectedCountry by remember { mutableStateOf("All Countries") }
     var selectedDifficulty by remember { mutableStateOf("All") }
     var selectedDistance by remember { mutableStateOf("Any") } // Any, < 5 km, 5–10 km, > 10 km
     var onlyFavorites by remember { mutableStateOf(false) }
 
-    val filtered = remember(trails, query, selectedState, selectedDifficulty, selectedDistance, onlyFavorites) {
+    val filtered = remember(trails, query, selectedCountry, selectedDifficulty, selectedDistance, onlyFavorites) {
         trails.filter { t ->
+            val country = StaticCatalogs.countryForState(t.state)
             val q = query.trim().lowercase()
             val matchesQuery = q.isEmpty() || t.name.lowercase().contains(q) ||
-                t.location.lowercase().contains(q) || t.state.lowercase().contains(q)
-            val matchesState = selectedState == "All States" || t.state == selectedState
+                t.location.lowercase().contains(q) || t.state.lowercase().contains(q) ||
+                country.lowercase().contains(q)
+            val matchesCountry = selectedCountry == "All Countries" || country == selectedCountry
             val matchesDiff = selectedDifficulty == "All" || t.difficulty == selectedDifficulty
             val matchesDist = when (selectedDistance) {
                 "< 5 km" -> t.distanceKm < 5.0
@@ -51,7 +53,7 @@ fun ExploreScreen(
                 else -> true
             }
             val matchesFav = !onlyFavorites || t.isFavorite
-            matchesQuery && matchesState && matchesDiff && matchesDist && matchesFav
+            matchesQuery && matchesCountry && matchesDiff && matchesDist && matchesFav
         }
     }
 
@@ -74,9 +76,9 @@ fun ExploreScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("Explore Malaysia", style = MaterialTheme.typography.headlineMedium)
+                        Text("Explore Trails", style = MaterialTheme.typography.headlineMedium)
                         Text(
-                            "${filtered.size} hiking trails ready to discover",
+                            "${filtered.size} maps across Malaysia & ASEAN",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -98,7 +100,7 @@ fun ExploreScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search Bukit Broga, Kinabalu, Sabah...") },
+                    placeholder = { Text("Search Kinabalu, Rinjani, Fansipan, Pulag...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
@@ -114,17 +116,18 @@ fun ExploreScreen(
             }
         }
 
-        // State Filter Chips
+        // Country Filter Chips
         item {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(StaticCatalogs.malaysianStates) { state ->
+                items(StaticCatalogs.countries) { country ->
+                    val label = if (country == "All Countries") country else "${StaticCatalogs.flagForCountry(country)} $country"
                     FilterChip(
-                        selected = selectedState == state,
-                        onClick = { selectedState = state },
-                        label = { Text(state) }
+                        selected = selectedCountry == country,
+                        onClick = { selectedCountry = country },
+                        label = { Text(label) }
                     )
                 }
             }
@@ -171,7 +174,7 @@ fun ExploreScreen(
                     Text("No trails match those filters", style = MaterialTheme.typography.titleMedium)
                     OutlinedButton(onClick = {
                         query = ""
-                        selectedState = "All States"
+                        selectedCountry = "All Countries"
                         selectedDifficulty = "All"
                         selectedDistance = "Any"
                         onlyFavorites = false
@@ -236,8 +239,14 @@ fun ExploreScreen(
                                 )
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Icon(Icons.Default.Place, contentDescription = null, tint = LimeAccent, modifier = Modifier.size(14.dp))
+                                    val country = StaticCatalogs.countryForState(trail.state)
+                                    val locLabel = if (country == trail.state) {
+                                        "${StaticCatalogs.flagForCountry(country)} ${trail.location}, $country"
+                                    } else {
+                                        "${StaticCatalogs.flagForCountry(country)} ${trail.location}, ${trail.state}"
+                                    }
                                     Text(
-                                        text = "${trail.location}, ${trail.state}",
+                                        text = locLabel,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = Color.White.copy(alpha = 0.9f),
                                         maxLines = 1,

@@ -54,6 +54,9 @@ interface TrailDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTrails(trails: List<TrailEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTrailsIfMissing(trails: List<TrailEntity>)
+
     @Query("UPDATE trails SET isFavorite = :favorite WHERE id = :trailId")
     suspend fun setFavorite(trailId: String, favorite: Boolean)
 

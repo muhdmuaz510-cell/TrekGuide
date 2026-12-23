@@ -249,7 +249,15 @@ private fun TrekGuideMainShell(
                             selectedTrailId = activeNavTrailId,
                             onSelectTrail = vm::selectNavTrail,
                             onToggleOffline = vm::toggleTrailOffline,
-                            onSaveSession = vm::completeHikingSession
+                            onSaveSession = vm::completeHikingSession,
+                            onOpenPrayerQibla = { navController.navigate("prayer_qibla") }
+                        )
+                    }
+
+                    composable("prayer_qibla") {
+                        PrayerQiblaScreen(
+                            onBack = { navController.popBackStack() },
+                            onNotify = vm::showMessage
                         )
                     }
 

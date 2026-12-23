@@ -42,7 +42,7 @@ fun PlannerScreen(
     var experience by remember { mutableStateOf("Occasional hiker") }
     var difficulty by remember { mutableStateOf("All") }
     var availableHours by remember { mutableFloatStateOf(3f) }
-    var preferredState by remember { mutableStateOf("All States") }
+    var preferredState by remember { mutableStateOf("All Regions") }
     var preferredDistance by remember { mutableFloatStateOf(5f) }
     var objective by remember { mutableStateOf("Sunrise Views") }
 
@@ -86,7 +86,7 @@ fun PlannerScreen(
                             experience
                         ) { experience = it }
                         ChipSelector("Preferred Difficulty", StaticCatalogs.difficulties, difficulty) { difficulty = it }
-                        ChipSelector("Preferred State", StaticCatalogs.malaysianStates, preferredState) { preferredState = it }
+                        ChipSelector("Preferred State / Country", StaticCatalogs.allRegions, preferredState) { preferredState = it }
                         ChipSelector(
                             "Hiking Objective",
                             listOf("Sunrise Views", "Nature & Eco", "Fitness Climb", "Summit Challenge"),

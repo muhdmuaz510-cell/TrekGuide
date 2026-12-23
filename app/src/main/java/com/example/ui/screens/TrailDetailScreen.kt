@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.StaticCatalogs
 import com.example.data.TrailEntity
 import com.example.ui.components.*
 import com.example.ui.theme.*
@@ -135,7 +136,9 @@ fun TrailDetailScreen(
                     Text(trail.name, style = MaterialTheme.typography.headlineLarge, color = Color.White)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(Icons.Default.Place, contentDescription = null, tint = LimeAccent, modifier = Modifier.size(16.dp))
-                        Text("${trail.location}, ${trail.state}", color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
+                        val country = StaticCatalogs.countryForState(trail.state)
+                        val placeLabel = if (country == trail.state) "${StaticCatalogs.flagForCountry(country)} ${trail.location}, $country" else "${StaticCatalogs.flagForCountry(country)} ${trail.location}, ${trail.state}"
+                        Text(placeLabel, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
@@ -166,7 +169,7 @@ fun TrailDetailScreen(
                         Column {
                             Text("Trailhead GPS (Demo)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                String.format(Locale.US, "%.4f° N, %.4f° E", trail.startLat, trail.startLng),
+                                StaticCatalogs.formatCoordinates(trail.startLat, trail.startLng),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Medium)
                             )
                         }
