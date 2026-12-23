@@ -106,7 +106,8 @@
       language: "English",
       notifPrefs: { weather: true, reminders: true, bookings: true, achievements: true },
       privacy: { shareLoc: true, publicProfile: true },
-      currentUserId: "u_demo",
+      currentUserId: null,
+      explicitAuth: false,
       users: [
         { id: "u_demo", name: "Farid Hakim", email: D.DEMO_EMAIL, pwdHash: hashPwd(D.DEMO_PASS), plan: "PREMIUM", ecoPoints: 1320, fitness: "Intermediate", avatar: null, emergencyName: "Aina Hakim", emergencyPhone: "+60 12-345 6789" },
         { id: "u_siti", name: "Siti Zulaikha", email: "siti@demo.my", pwdHash: hashPwd("Demo#1"), plan: "FREE", ecoPoints: 2480, fitness: "Advanced", avatar: null, emergencyName: "-", emergencyPhone: "-" },
@@ -150,6 +151,7 @@
     };
   }
 
+  let rememberSession = false;
   let state = (() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY));
@@ -160,13 +162,23 @@
             saved.trails.push(JSON.parse(JSON.stringify(dt)));
           }
         }
+        // Clear legacy auto-login sessions so the website opens on the Sign In screen
+        if (!saved.explicitAuth && saved.currentUserId === "u_demo") {
+          saved.currentUserId = null;
+          saved.explicitAuth = false;
+          localStorage.setItem(STORE_KEY, JSON.stringify(saved));
+        }
+        rememberSession = !!(saved.explicitAuth && saved.currentUserId);
         return saved;
       }
     } catch (_) {}
     return seedState();
   })();
 
-  const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  const save = () => {
+    const toStore = rememberSession ? state : { ...state, currentUserId: null, explicitAuth: false };
+    localStorage.setItem(STORE_KEY, JSON.stringify(toStore));
+  };
 
   let page = "home";
   let authMode = "login";
@@ -185,6 +197,147 @@
   let aiResults = [];
   let commTab = "feed";
   let prayerState = { presetId: "kl", lat: 3.0956, lng: 101.6562, label: "🇲🇾 Kuala Lumpur / Bukit Gasing", tz: 8, tzLabel: "MYT", heading: 292, liveGps: false };
+  let weatherState = { peakId: D.WEATHER_PEAKS[0].id, loading: false, error: null, cache: {} };
+
+  function wmoInfo(code) {
+    if (code === 0) return { label: "Clear Sky", ico: "☀" };
+    if (code === 1) return { label: "Mostly Clear", ico: "🌤" };
+    if (code === 2) return { label: "Partly Cloudy", ico: "⛅" };
+    if (code === 3) return { label: "Overcast", ico: "☁" };
+    if (code === 45 || code === 48) return { label: "Fog / Mist", ico: "🌫" };
+    if (code >= 51 && code <= 57) return { label: "Light Drizzle", ico: "🌦" };
+    if (code === 65 || code === 82) return { label: "Heavy Rain", ico: "🌧" };
+    if ((code >= 61 && code <= 67) || (code >= 80 && code <= 81)) return { label: "Rain Showers", ico: "🌧" };
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { label: "Mountain Snow", ico: "❄" };
+    if (code >= 95) return { label: "Thunderstorm", ico: "⛈" };
+    return { label: "Variable Sky", ico: "⛅" };
+  }
+
+  function weatherAdvisory(tempC, windKmh, peakRain, code) {
+    if (code >= 95) return "Thunderstorm detected near peak. Delay summit push and stay off exposed ridges.";
+    if (windKmh >= 35) return `Strong ridge winds (${Math.round(windKmh)} km/h). Pack a windproof shell and obey guide cutoffs.`;
+    if (peakRain >= 70 || code === 65 || code === 82) return `High rain risk (${peakRain}% in 6h). Trails may be slick; waterproof gear advised.`;
+    if (tempC <= 10) return `Cold summit air (${Math.round(tempC)}°C). Layer with fleece, gloves, and insulated jacket.`;
+    if (peakRain >= 40) return `Moderate rain chance (${peakRain}% in 6h). Start early and pack a light rain cover.`;
+    return "Conditions look favourable. Keep hydrated and monitor sudden tropical weather shifts.";
+  }
+
+  async function fetchMountainWeather(peakId, force = false) {
+    const peak = D.WEATHER_PEAKS.find((p) => p.id === peakId) || D.WEATHER_PEAKS[0];
+    weatherState.peakId = peak.id;
+    if (!force && weatherState.cache[peak.id]) {
+      weatherState.loading = false;
+      weatherState.error = null;
+      return;
+    }
+    weatherState.loading = true;
+    weatherState.error = null;
+    if (page === "home" && user()) render();
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${peak.lat.toFixed(4)}&longitude=${peak.lng.toFixed(4)}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&hourly=precipitation_probability,temperature_2m&forecast_days=2&timezone=auto`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Weather service unavailable (HTTP ${res.status}).`);
+      const json = await res.json();
+      const cur = json.current || {};
+      const times = (json.hourly && json.hourly.time) || [];
+      const probs = (json.hourly && json.hourly.precipitation_probability) || [];
+      const temps = (json.hourly && json.hourly.temperature_2m) || [];
+      const curIso = cur.time || "";
+      const prefix = curIso.length >= 13 ? curIso.slice(0, 13) : "";
+      let startIdx = times.findIndex((t) => prefix && t.startsWith(prefix));
+      if (startIdx < 0) startIdx = 0;
+      const nextHours = [];
+      for (let i = startIdx; i < Math.min(startIdx + 6, times.length); i++) {
+        const hh = (times[i] || "").split("T")[1] || "";
+        nextHours.push({
+          label: i === startIdx ? "Now" : hh.slice(0, 2) + "h",
+          rain: Math.max(0, Math.min(100, Math.round(probs[i] ?? 0))),
+          temp: Math.round(temps[i] ?? cur.temperature_2m ?? 0)
+        });
+      }
+      const rainNow = nextHours.length ? nextHours[0].rain : 0;
+      const peakRain = nextHours.reduce((m, x) => Math.max(m, x.rain), rainNow);
+      const info = wmoInfo(cur.weather_code ?? 0);
+      weatherState.cache[peak.id] = {
+        tempC: cur.temperature_2m ?? 0,
+        windKmh: cur.wind_speed_10m ?? 0,
+        humidity: Math.round(cur.relative_humidity_2m ?? 0),
+        rainNow,
+        peakRain,
+        code: cur.weather_code ?? 0,
+        label: info.label,
+        ico: info.ico,
+        updated: curIso.includes("T") ? curIso.split("T")[1] : "Now",
+        advisory: weatherAdvisory(cur.temperature_2m ?? 0, cur.wind_speed_10m ?? 0, peakRain, cur.weather_code ?? 0),
+        nextHours
+      };
+      weatherState.error = null;
+    } catch (_) {
+      weatherState.error = "Unable to load live weather. Check your internet connection and retry.";
+    } finally {
+      weatherState.loading = false;
+      if (page === "home" && user() && weatherState.peakId === peak.id) render();
+    }
+  }
+
+  function renderWeatherCard() {
+    const peak = D.WEATHER_PEAKS.find((p) => p.id === weatherState.peakId) || D.WEATHER_PEAKS[0];
+    const data = weatherState.cache[peak.id];
+    const chips = D.WEATHER_PEAKS.map((p) => `<button type="button" class="weather-chip ${p.id === peak.id ? "active" : ""}" data-wpeak="${p.id}">${esc(p.flag)} ${esc(p.short)}</button>`).join("");
+    let body = "";
+    if (weatherState.loading && !data) {
+      body = `<div class="small" style="padding:18px 0;text-align:center;opacity:.9">Loading live conditions for ${esc(peak.name)}...</div>`;
+    } else if (weatherState.error && !data) {
+      body = `<div class="between wrap" style="background:rgba(255,255,255,0.12);padding:12px 14px;border-radius:12px;gap:10px">
+        <span class="small">${esc(weatherState.error)}</span>
+        <button type="button" class="btn lime sm" id="w-retry">Retry</button>
+      </div>`;
+    } else if (data) {
+      const bars = data.nextHours.map((h) => {
+        const bg = h.rain >= 70 ? "#FF8A80" : h.rain >= 40 ? "#FFD54F" : "#B7D879";
+        return `<div class="weather-bar-col">
+          <span>${h.rain}%</span>
+          <div class="weather-bar-track"><div class="weather-bar-fill" style="height:${Math.max(8, h.rain)}%;background:${bg}"></div></div>
+          <span style="opacity:.75">${esc(h.label)}</span>
+        </div>`;
+      }).join("");
+      body = `
+        <div class="between wrap" style="gap:12px">
+          <div>
+            <div class="row" style="align-items:baseline;gap:10px">
+              <span class="font-display" style="font-size:34px;font-weight:800;line-height:1">${Math.round(data.tempC)}°C</span>
+              <span class="font-display" style="font-size:18px;font-weight:600;opacity:.94">${esc(data.label)}</span>
+            </div>
+            <div class="xs" style="opacity:.75;margin-top:4px">${esc(peak.country)} • ${peak.elev}m • Updated ${esc(data.updated)} local • Open-Meteo</div>
+          </div>
+          <div style="font-size:38px;line-height:1" aria-label="${esc(data.label)}">${data.ico}</div>
+        </div>
+        <div class="weather-metrics">
+          <div class="weather-metric"><span class="xs" style="opacity:.78">Wind Speed</span><strong class="mono" style="font-size:16px">${Math.round(data.windKmh)} km/h</strong></div>
+          <div class="weather-metric"><span class="xs" style="opacity:.78">Rain Prob</span><strong class="mono" style="font-size:16px">${data.rainNow}%</strong></div>
+          <div class="weather-metric"><span class="xs" style="opacity:.78">Humidity</span><strong class="mono" style="font-size:16px">${data.humidity}%</strong></div>
+        </div>
+        <div class="weather-bars-box">
+          <div class="between xs"><span style="opacity:.75;font-weight:700">6-HOUR RAIN FORECAST</span><span style="color:var(--lime);font-weight:700">Peak ${data.peakRain}%</span></div>
+          <div class="weather-bars">${bars}</div>
+        </div>
+        <div class="small" style="background:rgba(255,255,255,0.12);padding:9px 12px;border-radius:10px">${esc(data.advisory)}</div>`;
+    }
+    return `<section class="card dark-forest weather-card stack" style="gap:12px">
+      <div class="between">
+        <div class="row" style="gap:8px">
+          <span class="live-dot" aria-hidden="true"></span>
+          <div>
+            <div class="xs" style="color:var(--lime);font-weight:700;letter-spacing:.4px">LIVE MOUNTAIN WEATHER</div>
+            <div class="small" style="opacity:.9">${esc(peak.flag)} ${esc(peak.name)} • ${peak.elev}m</div>
+          </div>
+        </div>
+        <button type="button" class="btn outline sm" id="w-refresh" style="color:#B7D879;border-color:rgba(183,216,121,0.45)">${weatherState.loading ? "..." : "↻ Refresh"}</button>
+      </div>
+      <div class="weather-chips">${chips}</div>
+      ${body}
+    </section>`;
+  }
 
   const KAABA_LAT = 21.422487, KAABA_LNG = 39.826206;
   const toRad = (d) => (d * Math.PI) / 180;
@@ -368,7 +521,7 @@
             ${authMode === "reg" ? `<div><label class="label">Full Name</label><input class="input" id="af-name" required placeholder="e.g. Aina Sofea" /></div>` : ""}
             <div><label class="label">Email</label><input class="input" type="email" id="af-email" required value="" placeholder="Enter your email" autocomplete="email" /></div>
             <div><label class="label">Password</label><input class="input" type="password" id="af-pass" required value="" placeholder="Enter your password" autocomplete="${authMode === "login" ? "current-password" : "new-password"}" /></div>
-            ${authMode === "reg" ? `<div><label class="label">Confirm Password</label><input class="input" type="password" id="af-confirm" required placeholder="Re-enter your password" autocomplete="new-password" /></div>` : `<div class="between small"><label class="row" style="gap:6px"><input type="checkbox" checked /> Remember me</label></div>`}
+            ${authMode === "reg" ? `<div><label class="label">Confirm Password</label><input class="input" type="password" id="af-confirm" required placeholder="Re-enter your password" autocomplete="new-password" /></div>` : `<div class="between small"><label class="row" style="gap:6px"><input type="checkbox" id="af-remember" /> Remember me</label></div>`}
             <button class="btn full" type="submit">${authMode === "login" ? "Sign In to TrekGuide" : "Register Local Account"}</button>
           </form>
           <div class="notice"><span>ℹ</span><div><strong>Local-Only MVP:</strong> Data saves in browser <span class="mono">localStorage</span>. No Firebase or external database.<br/><span class="xs">Create an account to access TrekGuide and save your hikes locally.</span></div></div>
@@ -387,7 +540,10 @@
       if (authMode === "login") {
         const u = state.users.find((x) => x.email === email && x.pwdHash === hashPwd(pass));
         if (!u) return toast("Invalid email or password.");
-        state.currentUserId = u.id; save(); toast(`Welcome back, ${u.name}!`); render();
+        rememberSession = !!document.getElementById("af-remember")?.checked;
+        state.currentUserId = u.id;
+        state.explicitAuth = rememberSession;
+        save(); toast(`Welcome back, ${u.name}!`); render();
       } else {
         const name = document.getElementById("af-name").value.trim();
         const cfm = document.getElementById("af-confirm").value;
@@ -395,7 +551,8 @@
         if (pass !== cfm) return toast("Passwords do not match.");
         if (state.users.some((x) => x.email === email)) return toast("Email already registered.");
         const nu = { id: "u_" + Date.now(), name, email, pwdHash: hashPwd(pass), plan: "FREE", ecoPoints: 50, fitness: "Beginner", emergencyName: "Emergency Contact", emergencyPhone: "999" };
-        state.users.push(nu); state.currentUserId = nu.id; save(); toast("Account created! +50 Eco Points."); render();
+        rememberSession = false;
+        state.users.push(nu); state.currentUserId = nu.id; state.explicitAuth = false; save(); toast("Account created! +50 Eco Points."); render();
       }
     });
   }
@@ -473,17 +630,12 @@
         </button>`;
       })()}
 
-      <div class="grid g-2">
-        <div class="card stack">
-          <div class="between"><h3>Upcoming Trek</h3><button class="btn ghost sm" data-nav="guides">Guides →</button></div>
-          ${up ? `<div class="between wrap"><div><strong>${esc(up.trailName)}</strong><div class="small muted">${fmtDate(up.date)} • Guide: ${esc(up.guideName)}</div><div class="xs muted">${up.people} hikers • Est. RM${up.total}</div></div><span class="badge ${up.status === "Confirmed" ? "easy" : "moderate"}">${esc(up.status)}</span></div>` : `<div class="muted small">No upcoming bookings yet.</div>`}
-        </div>
-        <div class="card dark-forest stack">
-          <div class="xs" style="color:var(--lime);font-weight:700">WEATHER PREVIEW (SAMPLE)</div>
-          <div class="between"><div><div class="font-display" style="font-size:24px;font-weight:700">27°C • Partly Cloudy</div><div class="small" style="opacity:.8">Klang Valley & Highland Ridges</div></div><div style="font-size:34px">⛈</div></div>
-          <div class="small" style="background:rgba(255,255,255,0.12);padding:9px 12px;border-radius:10px">${esc(D.WEATHER_ALERTS[0].title)}: ${esc(D.WEATHER_ALERTS[0].rec)}</div>
-        </div>
+      <div class="card stack">
+        <div class="between"><h3>Upcoming Trek</h3><button class="btn ghost sm" data-nav="guides">Guides →</button></div>
+        ${up ? `<div class="between wrap"><div><strong>${esc(up.trailName)}</strong><div class="small muted">${fmtDate(up.date)} • Guide: ${esc(up.guideName)}</div><div class="xs muted">${up.people} hikers • Est. RM${up.total}</div></div><span class="badge ${up.status === "Confirmed" ? "easy" : "moderate"}">${esc(up.status)}</span></div>` : `<div class="muted small">No upcoming bookings yet.</div>`}
       </div>
+
+      ${renderWeatherCard()}
 
       <div class="grid g-4">
         <div class="stat-tile"><div class="stat-val">${st.count}</div><div class="stat-lbl">Total Hikes</div></div>
@@ -1054,6 +1206,18 @@
     document.querySelectorAll("[data-nav]").forEach((b) => b.addEventListener("click", () => { page = b.dataset.nav; render(); window.scrollTo(0, 0); }));
     document.getElementById("toggle-sidebar")?.addEventListener("click", () => { state.collapsed = !state.collapsed; save(); render(); });
     document.getElementById("toggle-theme")?.addEventListener("click", () => { state.dark = !state.dark; save(); render(); });
+    // Live Southeast Asian Mountain Weather bindings
+    document.querySelectorAll("[data-wpeak]").forEach((b) => b.addEventListener("click", () => {
+      const id = b.dataset.wpeak;
+      weatherState.peakId = id;
+      if (weatherState.cache[id]) { weatherState.error = null; weatherState.loading = false; render(); }
+      else fetchMountainWeather(id, true);
+    }));
+    document.getElementById("w-refresh")?.addEventListener("click", () => fetchMountainWeather(weatherState.peakId, true));
+    document.getElementById("w-retry")?.addEventListener("click", () => fetchMountainWeather(weatherState.peakId, true));
+    if (page === "home" && !weatherState.cache[weatherState.peakId] && !weatherState.loading && !weatherState.error) {
+      fetchMountainWeather(weatherState.peakId, false);
+    }
     document.querySelectorAll("[data-fav-trail]").forEach((b) => b.addEventListener("click", (e) => {
       e.stopPropagation();
       const t = state.trails.find((x) => x.id === b.dataset.favTrail);
@@ -1321,8 +1485,8 @@
     document.getElementById("set-nw")?.addEventListener("change", (e) => { state.notifPrefs.weather = e.target.checked; save(); });
     document.getElementById("set-loc")?.addEventListener("change", (e) => { state.privacy.shareLoc = e.target.checked; save(); });
     document.getElementById("set-lang")?.addEventListener("change", (e) => { state.language = e.target.value; save(); toast("Language updated."); });
-    document.getElementById("reset-demo")?.addEventListener("click", () => { localStorage.removeItem(STORE_KEY); state = seedState(); save(); toast("Demo data reset."); render(); });
-    const doLogout = () => { state.currentUserId = null; save(); render(); };
+    document.getElementById("reset-demo")?.addEventListener("click", () => { localStorage.removeItem(STORE_KEY); rememberSession = false; state = seedState(); save(); toast("Demo data reset."); render(); });
+    const doLogout = () => { rememberSession = false; state.currentUserId = null; state.explicitAuth = false; save(); render(); };
     document.getElementById("logout-btn")?.addEventListener("click", doLogout);
     document.getElementById("logout-btn2")?.addEventListener("click", doLogout);
   }

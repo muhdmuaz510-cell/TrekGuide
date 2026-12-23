@@ -365,3 +365,44 @@ body.dark .notice.warn { color: #FFDAD6; }
   .topbar { padding: 10px 14px; }
   .g-2, .g-3 { grid-template-columns: 1fr; }
 }
+
+.weather-card { position: relative; overflow: hidden; }
+.live-dot {
+  width: 9px; height: 9px; border-radius: 999px; background: var(--lime); flex-shrink: 0;
+  box-shadow: 0 0 0 0 rgba(183,216,121,0.7); animation: livePulse 2s infinite;
+}
+@keyframes livePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(183,216,121,0.7); }
+  50% { box-shadow: 0 0 0 7px rgba(183,216,121,0); }
+}
+.weather-chips {
+  display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+.weather-chip {
+  flex-shrink: 0; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 600;
+  border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.12); color: #fff;
+  cursor: pointer; white-space: nowrap; transition: background 0.15s, color 0.15s;
+}
+.weather-chip:hover { background: rgba(255,255,255,0.22); }
+.weather-chip.active { background: var(--lime); color: var(--forest-deep); border-color: var(--lime); }
+.weather-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.weather-metric {
+  background: rgba(255,255,255,0.11); border-radius: 14px; padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.weather-bars-box {
+  background: rgba(255,255,255,0.09); border-radius: 14px; padding: 10px 14px;
+}
+.weather-bars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.weather-bar-col { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
+.weather-bar-track {
+  width: 22px; height: 38px; border-radius: 6px; background: rgba(255,255,255,0.14);
+  display: flex; align-items: flex-end; overflow: hidden;
+}
+.weather-bar-fill { width: 100%; border-radius: 6px; transition: height 0.25s ease; }
+@media (max-width: 520px) {
+  .weather-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .weather-metric { padding: 8px; }
+}
+

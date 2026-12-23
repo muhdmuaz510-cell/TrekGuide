@@ -91,6 +91,17 @@ window.TG_DATA = {
     { id: "fansipan", label: "🇻🇳 Sa Pa / Fansipan", lat: 22.3033, lng: 103.7750, tz: 7, tzLabel: "ICT" },
     { id: "pulag", label: "🇵🇭 Luzon / Mount Pulag", lat: 16.5979, lng: 120.8993, tz: 8, tzLabel: "PHT" }
   ],
+  WEATHER_PEAKS: [
+    { id: "kinabalu", name: "Mount Kinabalu", short: "Kinabalu", country: "Malaysia", flag: "🇲🇾", elev: 4095, lat: 6.0297, lng: 116.5449 },
+    { id: "cameron", name: "Cameron Highlands", short: "Cameron", country: "Malaysia", flag: "🇲🇾", elev: 1920, lat: 4.5256, lng: 101.3812 },
+    { id: "broga", name: "Bukit Broga", short: "Broga", country: "Malaysia", flag: "🇲🇾", elev: 400, lat: 2.9395, lng: 101.9012 },
+    { id: "rinjani", name: "Mount Rinjani", short: "Rinjani", country: "Indonesia", flag: "🇮🇩", elev: 3726, lat: -8.4113, lng: 116.4573 },
+    { id: "bromo", name: "Mount Bromo", short: "Bromo", country: "Indonesia", flag: "🇮🇩", elev: 2329, lat: -7.9425, lng: 112.9530 },
+    { id: "inthanon", name: "Doi Inthanon", short: "Inthanon", country: "Thailand", flag: "🇹🇭", elev: 2565, lat: 18.5877, lng: 98.4867 },
+    { id: "bukit_timah", name: "Bukit Timah", short: "Bk Timah", country: "Singapore", flag: "🇸🇬", elev: 163, lat: 1.3547, lng: 103.7764 },
+    { id: "fansipan", name: "Fansipan", short: "Fansipan", country: "Vietnam", flag: "🇻🇳", elev: 3143, lat: 22.3033, lng: 103.7750 },
+    { id: "pulag", name: "Mount Pulag", short: "Pulag", country: "Philippines", flag: "🇵🇭", elev: 2922, lat: 16.5979, lng: 120.8993 }
+  ],
   PLANS: [
     { key: "FREE", name: "Free Explorer", price: 0, tag: "Essential trail discovery & history", features: ["Prayer Times & Qibla Compass (Always Free, Offline)", "Malaysia & ASEAN offline trail maps (6 countries)", "Cross-border route info & permits", "Destination discovery & country filters", "Basic hiking history"] },
     { key: "PREMIUM", name: "Premium Trekker", price: 14.99, tag: "Smarter tools for regular hikers", features: ["Everything in Free", "AR educational content", "AI personalized recommendations", "Priority SOS alert features"] },

@@ -43,6 +43,10 @@ fun HomeScreen(
     trails: List<TrailEntity>,
     bookings: List<BookingEntity>,
     unreadNotifications: Int,
+    selectedWeatherPeak: MountainPeakPreset,
+    weatherState: MountainWeatherUiState,
+    onSelectWeatherPeak: (MountainPeakPreset) -> Unit,
+    onRefreshWeather: () -> Unit,
     onNavigate: (String) -> Unit,
     onOpenTrail: (String) -> Unit,
     onToggleFavorite: (TrailEntity) -> Unit
@@ -562,79 +566,19 @@ fun HomeScreen(
             Spacer(Modifier.height(22.dp))
         }
 
-        // Weather Preview Card
+        // Live Southeast Asian Mountain Weather Widget
         item {
-            val alert = StaticCatalogs.weatherAlerts.first()
-            Surface(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .clickable { onNavigate("safety") },
-                shape = RoundedCornerShape(22.dp),
-                color = ForestGreenDeep
-            ) {
-                Box(modifier = Modifier.background(Brush.linearGradient(listOf(ForestGreen, ForestGreenDeep)))) {
-                    TopographicBackgroundOverlay(modifier = Modifier.matchParentSize())
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = "WEATHER PREVIEW (SAMPLE)",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = LimeAccent
-                                )
-                                Text(
-                                    text = "27°C • Partly Cloudy",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = Color.White
-                                )
-                                Text(
-                                    text = "Klang Valley & Highland Ridges",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.78f)
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .clip(CircleShape)
-                                    .background(LimeAccent.copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.Thunderstorm, contentDescription = null, tint = LimeAccent, modifier = Modifier.size(30.dp))
-                            }
-                        }
-                        Surface(
-                            color = Color.White.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Default.WarningAmber, contentDescription = null, tint = LimeAccent, modifier = Modifier.size(18.dp))
-                                Text(
-                                    text = "${alert.title}: ${alert.recommendation}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.92f)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            LiveMountainWeatherCard(
+                selectedPeak = selectedWeatherPeak,
+                weatherState = weatherState,
+                onSelectPeak = onSelectWeatherPeak,
+                onRefresh = onRefreshWeather,
+                onOpenSafety = { onNavigate("safety") },
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
             Spacer(Modifier.height(14.dp))
             SimulationNoticeBanner(
-                text = "MVP demo data active: Weather forecasts, guide listings, and AR/AI matching run locally.",
+                text = "Live mountain weather via Open-Meteo; guide listings and AR/AI matching run locally.",
                 modifier = Modifier.padding(horizontal = 20.dp)
             )
         }

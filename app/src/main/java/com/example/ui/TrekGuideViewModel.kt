@@ -57,6 +57,14 @@ class TrekGuideViewModel(application: Application) : AndroidViewModel(applicatio
     private val _checkedSafetyIds = MutableStateFlow<Set<String>>(emptySet())
     val checkedSafetyIds: StateFlow<Set<String>> = _checkedSafetyIds.asStateFlow()
 
+    private val _selectedWeatherPeak = MutableStateFlow(MountainWeatherClient.seaMountainPresets.first())
+    val selectedWeatherPeak: StateFlow<MountainPeakPreset> = _selectedWeatherPeak.asStateFlow()
+
+    private val _weatherState = MutableStateFlow<MountainWeatherUiState>(MountainWeatherUiState.Loading)
+    val weatherState: StateFlow<MountainWeatherUiState> = _weatherState.asStateFlow()
+
+    private val weatherCache = mutableMapOf<String, MountainWeatherData>()
+
     val appPreferences: StateFlow<AppPreferences> = repo.preferencesFlow.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5000), AppPreferences()
     )
@@ -153,6 +161,42 @@ class TrekGuideViewModel(application: Application) : AndroidViewModel(applicatio
                 _sessionUserId.value = savedPrefs.activeUserId
             }
             _initialized.value = true
+        }
+        refreshWeather(force = false)
+    }
+
+    fun selectWeatherPeak(peak: MountainPeakPreset) {
+        _selectedWeatherPeak.value = peak
+        val cached = weatherCache[peak.id]
+        if (cached != null) {
+            _weatherState.value = MountainWeatherUiState.Success(cached)
+        } else {
+            refreshWeather(force = true)
+        }
+    }
+
+    fun refreshWeather(force: Boolean = true) {
+        val peak = _selectedWeatherPeak.value
+        if (!force && weatherCache.containsKey(peak.id)) {
+            _weatherState.value = MountainWeatherUiState.Success(weatherCache.getValue(peak.id))
+            return
+        }
+        _weatherState.value = MountainWeatherUiState.Loading
+        viewModelScope.launch {
+            MountainWeatherClient.fetchForecast(peak)
+                .onSuccess { data ->
+                    weatherCache[peak.id] = data
+                    if (_selectedWeatherPeak.value.id == peak.id) {
+                        _weatherState.value = MountainWeatherUiState.Success(data)
+                    }
+                }
+                .onFailure { err ->
+                    if (_selectedWeatherPeak.value.id == peak.id) {
+                        _weatherState.value = MountainWeatherUiState.Error(
+                            err.message ?: "Unable to load live weather."
+                        )
+                    }
+                }
         }
     }
 

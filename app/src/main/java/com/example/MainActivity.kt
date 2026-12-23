@@ -137,6 +137,8 @@ private fun TrekGuideMainShell(
     val wearable by vm.wearableState.collectAsStateWithLifecycle()
     val checkedSafetyIds by vm.checkedSafetyIds.collectAsStateWithLifecycle()
     val prefs by vm.appPreferences.collectAsStateWithLifecycle()
+    val selectedWeatherPeak by vm.selectedWeatherPeak.collectAsStateWithLifecycle()
+    val weatherState by vm.weatherState.collectAsStateWithLifecycle()
 
     fun goTop(route: String) {
         navController.navigate(route) {
@@ -206,6 +208,10 @@ private fun TrekGuideMainShell(
                             trails = trails,
                             bookings = bookings,
                             unreadNotifications = unreadCount,
+                            selectedWeatherPeak = selectedWeatherPeak,
+                            weatherState = weatherState,
+                            onSelectWeatherPeak = vm::selectWeatherPeak,
+                            onRefreshWeather = { vm.refreshWeather(force = true) },
                             onNavigate = { route -> goTop(route) },
                             onOpenTrail = { id -> navController.navigate("trail_detail/$id") },
                             onToggleFavorite = vm::toggleTrailFavorite
