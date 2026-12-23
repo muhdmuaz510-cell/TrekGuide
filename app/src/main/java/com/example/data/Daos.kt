@@ -90,6 +90,9 @@ interface GuideDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertGuides(guides: List<GuideEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertGuidesIfMissing(guides: List<GuideEntity>)
+
     @Query("UPDATE guides SET isFavorite = :favorite WHERE id = :guideId")
     suspend fun setFavorite(guideId: String, favorite: Boolean)
 }

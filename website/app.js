@@ -162,6 +162,15 @@
             saved.trails.push(JSON.parse(JSON.stringify(dt)));
           }
         }
+        if (Array.isArray(saved.guides)) {
+          for (const dg of D.GUIDES) {
+            if (!saved.guides.some((x) => x.id === dg.id)) {
+              saved.guides.push(JSON.parse(JSON.stringify(dg)));
+            }
+          }
+        } else {
+          saved.guides = JSON.parse(JSON.stringify(D.GUIDES));
+        }
         // Clear legacy auto-login sessions so the website opens on the Sign In screen
         if (!saved.explicitAuth && saved.currentUserId === "u_demo") {
           saved.currentUserId = null;
@@ -192,7 +201,7 @@
   let navKm = 0;
   let liveCoords = null;
   let exploreFilter = { q: "", country: "All Countries", diff: "All", dist: "Any", fav: false };
-  let guideFilter = { tab: "list", q: "", loc: "All", maxPrice: 400 };
+  let guideFilter = { tab: "list", q: "", country: "All Countries", loc: "All", maxPrice: 400 };
   let arState = { cat: "All", img: null, scanning: false, match: null, seed: 0 };
   let aiResults = [];
   let commTab = "feed";
@@ -1044,33 +1053,42 @@
   }
 
   function viewGuides() {
-    const locs = ["All", ...new Set(state.guides.map((g) => g.loc))];
-    const list = state.guides.filter((g) => {
+    const inCountry = guideFilter.country === "All Countries" ? state.guides : state.guides.filter((g) => countryFor(g.loc) === guideFilter.country);
+    const locs = ["All", ...new Set(inCountry.map((g) => g.loc))];
+    const list = inCountry.filter((g) => {
       const q = guideFilter.q.trim().toLowerCase();
-      if (q && !(g.name + g.spec).toLowerCase().includes(q)) return false;
+      const c = countryFor(g.loc);
+      if (q && !(g.name + " " + g.spec + " " + g.loc + " " + c).toLowerCase().includes(q)) return false;
       if (guideFilter.loc !== "All" && g.loc !== guideFilter.loc) return false;
       if (g.price > guideFilter.maxPrice) return false;
       return true;
     });
     return `<div class="stack" style="gap:16px">
-      <div class="notice"><span>ℹ</span><span>Fictional sample guide listings created for TrekGuide MVP demonstration.</span></div>
+      <div class="notice"><span>ℹ</span><span>Fictional sample guide listings across <strong>Malaysia, Indonesia, Thailand, Singapore, Vietnam & the Philippines</strong> for TrekGuide MVP demonstration.</span></div>
       <div class="tabs">
         <button class="tab ${guideFilter.tab === "list" ? "active" : ""}" id="gt-list">Browse Guides (${state.guides.length})</button>
         <button class="tab ${guideFilter.tab === "book" ? "active" : ""}" id="gt-book">My Bookings (${state.bookings.length})</button>
       </div>
       ${guideFilter.tab === "list" ? `
+        <div class="row wrap" style="gap:8px">
+          ${D.COUNTRIES.map((c) => `<button type="button" class="chip ${guideFilter.country === c ? "active" : ""}" data-gcountry="${esc(c)}">${c === "All Countries" ? "All Countries" : flagFor(c) + " " + esc(c)}</button>`).join("")}
+        </div>
         <div class="card grid g-3">
-          <input class="input" id="g-q" placeholder="Search guide or specialty..." value="${esc(guideFilter.q)}" />
+          <input class="input" id="g-q" placeholder="Search guide, country, or specialty..." value="${esc(guideFilter.q)}" />
           <select class="select" id="g-loc">${locs.map((l) => `<option ${guideFilter.loc === l ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
           <div><label class="label">Max RM${guideFilter.maxPrice}/day</label><input type="range" id="g-price" min="100" max="400" value="${guideFilter.maxPrice}" style="width:100%" /></div>
         </div>
-        <div class="grid g-auto">${list.map((g) => `<div class="card stack">
-          <div class="between"><div class="row"><div class="avatar" style="background:${g.color}">${esc(g.initials)}</div><div><strong>${esc(g.name)}</strong><div class="xs" style="color:var(--nature)">${esc(g.cert)}</div><div class="xs muted">${esc(g.loc)} • ${g.exp} yrs</div></div></div><button class="btn ghost sm" data-fav-guide="${g.id}">${g.fav ? "♥" : "♡"}</button></div>
+        <div class="grid g-auto">${list.map((g) => {
+          const gc = countryFor(g.loc);
+          const locTxt = gc === g.loc ? `${flagFor(gc)} ${g.loc}` : `${flagFor(gc)} ${g.loc}, ${gc}`;
+          return `<div class="card stack">
+          <div class="between"><div class="row"><div class="avatar" style="background:${g.color}">${esc(g.initials)}</div><div><strong>${esc(g.name)}</strong><div class="xs" style="color:var(--nature)">${esc(g.cert)}</div><div class="xs muted">${esc(locTxt)} • ${g.exp} yrs</div></div></div><button class="btn ghost sm" data-fav-guide="${g.id}">${g.fav ? "♥" : "♡"}</button></div>
           <p class="small muted" style="margin:0">${esc(g.bio)}</p>
           <div class="between"><span class="badge gold">★ ${g.rating} (${g.reviews})</span><strong class="font-display" style="font-size:18px;color:var(--forest)">RM${g.price}/hiker</strong></div>
           <div class="xs muted">${esc(g.spec)} • ${esc(g.langs)}</div>
           <button class="btn sm full" data-book-guide="${g.id}">Request Booking</button>
-        </div>`).join("")}</div>
+        </div>`;
+        }).join("")}</div>
       ` : `
         <div class="stack">${state.bookings.length ? state.bookings.map((b) => `<div class="card between wrap"><div><strong>${esc(b.trailName)}</strong><div class="small muted">Guide: ${esc(b.guideName)} • ${fmtDate(b.date)} • ${b.people} hikers</div><div class="small"><strong>RM${b.total}</strong></div></div><div class="row"><span class="badge ${b.status === "Confirmed" ? "easy" : b.status === "Cancelled" ? "difficult" : "moderate"}">${esc(b.status)}</span>${b.status === "Pending" ? `<button class="btn outline sm" data-bstat="${b.id}|Confirmed">Confirm</button>` : ""}${b.status !== "Cancelled" ? `<button class="btn ghost sm" data-bstat="${b.id}|Cancelled" style="color:var(--danger)">Cancel</button>` : ""}</div></div>`).join("") : `<div class="card muted">No bookings yet.</div>`}</div>
       `}
@@ -1417,6 +1435,11 @@
       const el = document.getElementById("g-q");
       if (el) { el.focus(); el.setSelectionRange(pos, pos); }
     });
+    document.querySelectorAll("[data-gcountry]").forEach((b) => b.addEventListener("click", () => {
+      guideFilter.country = b.dataset.gcountry;
+      guideFilter.loc = "All";
+      render();
+    }));
     document.getElementById("g-loc")?.addEventListener("change", (e) => { guideFilter.loc = e.target.value; render(); });
     document.getElementById("g-price")?.addEventListener("input", (e) => { guideFilter.maxPrice = +e.target.value; render(); });
     document.querySelectorAll("[data-fav-guide]").forEach((b) => b.addEventListener("click", () => {

@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.BookingEntity
 import com.example.data.GuideEntity
+import com.example.data.StaticCatalogs
 import com.example.data.TrailEntity
 import com.example.ui.components.*
 import com.example.ui.theme.*
@@ -40,18 +41,26 @@ fun GuidesScreen(
 
     var tabIndex by remember { mutableIntStateOf(0) } // 0 = Browse Guides, 1 = My Bookings
     var query by remember { mutableStateOf("") }
+    var countryFilter by remember { mutableStateOf("All Countries") }
     var locationFilter by remember { mutableStateOf("All") }
     var specFilter by remember { mutableStateOf("All") }
     var maxPrice by remember { mutableFloatStateOf(400f) }
     var bookingGuide by remember { mutableStateOf<GuideEntity?>(null) }
 
-    val locations = remember(guides) { listOf("All") + guides.map { it.location }.distinct() }
+    val countries = remember { StaticCatalogs.countries }
+    val guidesInCountry = remember(guides, countryFilter) {
+        if (countryFilter == "All Countries") guides
+        else guides.filter { StaticCatalogs.countryForState(it.location) == countryFilter }
+    }
+    val locations = remember(guidesInCountry) { listOf("All") + guidesInCountry.map { it.location }.distinct() }
     val specs = remember(guides) { listOf("All") + guides.map { it.specialization }.distinct() }
 
-    val filtered = remember(guides, query, locationFilter, specFilter, maxPrice) {
-        guides.filter { g ->
+    val filtered = remember(guidesInCountry, query, locationFilter, specFilter, maxPrice) {
+        guidesInCountry.filter { g ->
             val q = query.trim().lowercase()
-            val mq = q.isEmpty() || g.name.lowercase().contains(q) || g.specialization.lowercase().contains(q)
+            val c = StaticCatalogs.countryForState(g.location)
+            val mq = q.isEmpty() || g.name.lowercase().contains(q) || g.specialization.lowercase().contains(q) ||
+                g.location.lowercase().contains(q) || c.lowercase().contains(q)
             val ml = locationFilter == "All" || g.location == locationFilter
             val ms = specFilter == "All" || g.specialization == specFilter
             val mp = g.pricePerDayRm <= maxPrice
@@ -65,8 +74,8 @@ fun GuidesScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         SubScreenTopBar(
-            title = "Local Guides",
-            subtitle = "Certified Malaysian guide directory",
+            title = "Hiking Guides",
+            subtitle = "Malaysia & Southeast Asia directory",
             onBack = onBack
         )
 
@@ -102,7 +111,7 @@ fun GuidesScreen(
         ) {
             item {
                 SimulationNoticeBanner(
-                    text = "Sample Guide Listings: Fictional demonstration profiles created for TrekGuide MVP booking workflows."
+                    text = "Sample Guide Listings: Fictional demonstration profiles across Malaysia & Southeast Asia."
                 )
             }
 
@@ -118,6 +127,19 @@ fun GuidesScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(8.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(countries) { c ->
+                            val label = if (c == "All Countries") "All Countries" else "${StaticCatalogs.flagForCountry(c)} $c"
+                            FilterChip(
+                                selected = countryFilter == c,
+                                onClick = {
+                                    countryFilter = c
+                                    locationFilter = "All"
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(locations) { loc ->
                             FilterChip(selected = locationFilter == loc, onClick = { locationFilter = loc }, label = { Text(loc) })
@@ -146,9 +168,11 @@ fun GuidesScreen(
                             ) {
                                 AvatarCircle(initials = guide.initials, bgColor = guideToneColor(guide.avatarTone), sizeDp = 54)
                                 Column(modifier = Modifier.weight(1f)) {
+                                    val gc = StaticCatalogs.countryForState(guide.location)
+                                    val locDisplay = if (gc == guide.location) "${StaticCatalogs.flagForCountry(gc)} ${guide.location}" else "${StaticCatalogs.flagForCountry(gc)} ${guide.location}, $gc"
                                     Text(guide.name, style = MaterialTheme.typography.titleMedium)
                                     Text(guide.certification, style = MaterialTheme.typography.labelSmall, color = ForestGreen)
-                                    Text("${guide.location} • ${guide.experienceYears} yrs exp", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("$locDisplay • ${guide.experienceYears} yrs exp", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 IconButton(onClick = { onToggleFavorite(guide) }) {
                                     Icon(
