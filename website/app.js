@@ -549,6 +549,90 @@
     </div>`;
   }
 
+  function buildTrailMapSvg(t, prog) {
+    const W = 600, H = 320;
+    const spec = (D.TRAIL_MAPS && D.TRAIL_MAPS[t.id]) || {
+      terrain: "forest", scale: "0 — 500 m", interval: 50,
+      peaks: [[0.70, 0.28, 5, 0.10]],
+      cps: [[0.14, 0.82, "Start", "start"], [0.32, 0.64, "Water", "water"], [0.48, 0.48, "Rest", "rest"], [0.60, 0.36, "Ridge", "cp"], [0.72, 0.26, "Summit", "summit"], [0.86, 0.58, "Exit", "exit"]]
+    };
+    const BG = {
+      forest: ["#D7E6BC", "#BACF98"], highland: ["#CDE1DA", "#93B7AE"], volcanic: ["#E7D8C3", "#C1A682"],
+      coastal: ["#D6E6C6", "#A4C59B"], reservoir: ["#D4E6C5", "#9FC093"], grassland: ["#E5E6B8", "#B8C27C"],
+      quartz: ["#DFE2D5", "#AEB59F"]
+    }[spec.terrain] || ["#D7E6BC", "#BACF98"];
+    const contourCol = spec.terrain === "volcanic" ? "#755233" : spec.terrain === "quartz" ? "#565D4D" : spec.terrain === "highland" ? "#3E655D" : "#4F7040";
+    const waterCol = spec.terrain === "volcanic" ? "#3FAEB0" : spec.terrain === "coastal" ? "#4B9EB5" : "#5FA3BD";
+    const cpColor = (k) => ({ start: "#174B35", water: "#1D7874", rest: "#D18A1F", summit: "#D93B30", exit: "#252B27" }[k] || "#4F8B5B");
+    const cps = spec.cps.map(([fx, fy, lbl, kind]) => [fx * W, fy * H, lbl, kind]);
+
+    const gridSvg = [1, 2, 3, 4].map((i) =>
+      `<line x1="${(W * i) / 5}" y1="0" x2="${(W * i) / 5}" y2="${H}" stroke="#fff" stroke-opacity="0.26" stroke-width="1"/>` +
+      `<line x1="0" y1="${(H * i) / 5}" x2="${W}" y2="${(H * i) / 5}" stroke="#fff" stroke-opacity="0.26" stroke-width="1"/>`
+    ).join("");
+
+    const contoursSvg = (spec.peaks || []).map(([px, py, rings, sc, isCrater]) => {
+      const cx = px * W, cy = py * H, baseR = Math.min(W, H) * sc;
+      return Array.from({ length: rings }, (_, k) => {
+        const i = k + 1, r = baseR * i;
+        return `<ellipse cx="${cx}" cy="${cy}" rx="${(r * 1.18).toFixed(1)}" ry="${(r * 0.86).toFixed(1)}" fill="none" stroke="${contourCol}" stroke-opacity="${i === 1 && isCrater ? 0.58 : 0.27}" stroke-width="${i % 2 === 0 ? 2 : 1.2}"/>`;
+      }).join("") + `<circle cx="${cx}" cy="${cy}" r="3" fill="${contourCol}" fill-opacity="0.4"/>`;
+    }).join("");
+
+    const waterSvg = spec.water && spec.water.length >= 3
+      ? `<polygon points="${spec.water.map(([x, y]) => `${(x * W).toFixed(1)},${(y * H).toFixed(1)}`).join(" ")}" fill="${waterCol}" fill-opacity="0.72" stroke="#fff" stroke-opacity="0.6" stroke-width="2"/>`
+      : "";
+
+    const riverSvg = spec.river && spec.river.length >= 2
+      ? `<polyline points="${spec.river.map(([x, y]) => `${(x * W).toFixed(1)},${(y * H).toFixed(1)}`).join(" ")}" fill="none" stroke="#4F9CB8" stroke-opacity="0.72" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`
+      : "";
+
+    let d = `M ${cps[0][0].toFixed(1)} ${cps[0][1].toFixed(1)}`;
+    for (let i = 1; i < cps.length; i++) {
+      const p0 = cps[i - 1], p1 = cps[i];
+      d += ` Q ${p0[0].toFixed(1)} ${p0[1].toFixed(1)} ${((p0[0] + p1[0]) / 2).toFixed(1)} ${((p0[1] + p1[1]) / 2).toFixed(1)}`;
+    }
+    d += ` L ${cps[cps.length - 1][0].toFixed(1)} ${cps[cps.length - 1][1].toFixed(1)}`;
+
+    const segCount = Math.max(1, cps.length - 1);
+    const scaled = Math.min(segCount, Math.max(0, prog * segCount));
+    const idx = Math.min(segCount - 1, Math.floor(scaled));
+    const lt = scaled - idx;
+    const hx = cps[idx][0] + (cps[idx + 1][0] - cps[idx][0]) * lt;
+    const hy = cps[idx][1] + (cps[idx + 1][1] - cps[idx][1]) * lt;
+    const donePts = prog > 0 ? [...cps.slice(0, idx + 1).map((c) => `${c[0].toFixed(1)},${c[1].toFixed(1)}`), `${hx.toFixed(1)},${hy.toFixed(1)}`].join(" ") : "";
+
+    const cpSvg = cps.map((c, i) => {
+      const lx = Math.max(46, Math.min(W - 46, c[0]));
+      const ly = i % 2 === 0 ? Math.min(H - 28, c[1] + 20) : Math.max(76, c[1] - 16);
+      const tw = Math.max(40, c[2].length * 5.8 + 10);
+      return `<circle cx="${c[0]}" cy="${c[1]}" r="8.5" fill="#fff"/><circle cx="${c[0]}" cy="${c[1]}" r="5.5" fill="${cpColor(c[3])}"/>` +
+        `<rect x="${(lx - tw / 2).toFixed(1)}" y="${(ly - 10).toFixed(1)}" width="${tw.toFixed(1)}" height="14" rx="5" fill="#fff" fill-opacity="0.86"/>` +
+        `<text x="${lx}" y="${ly}" font-size="9.5" text-anchor="middle" font-weight="700" fill="#173828">${esc(c[2])}</text>`;
+    }).join("");
+
+    const gid = "tg_map_" + t.id;
+    const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">
+      <defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${BG[0]}"/><stop offset="100%" stop-color="${BG[1]}"/></linearGradient></defs>
+      <rect width="${W}" height="${H}" fill="url(#${gid})"/>
+      ${gridSvg}${contoursSvg}${waterSvg}${riverSvg}
+      <path d="${d}" fill="none" stroke="#fff" stroke-opacity="0.92" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${d}" fill="none" stroke="#174B35" stroke-width="4.5" stroke-dasharray="10 7" stroke-linecap="round" stroke-linejoin="round"/>
+      ${donePts ? `<polyline points="${donePts}" fill="none" stroke="#1F66FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+      ${cpSvg}
+      <g transform="translate(${W - 28}, 92)">
+        <circle r="14" fill="#fff" fill-opacity="0.86"/>
+        <polygon points="0,-10 -4,2 4,2" fill="#D93B30"/>
+        <text y="10" font-size="8" font-weight="800" text-anchor="middle" fill="#173828">N</text>
+      </g>
+      <rect x="${W - 118}" y="${H - 28}" width="108" height="19" rx="9" fill="rgba(0,0,0,0.62)"/>
+      <text x="${W - 64}" y="${H - 15}" font-size="9.5" text-anchor="middle" font-weight="600" fill="#fff">${esc(spec.scale)} • ${spec.interval}m</text>
+      <circle cx="${hx}" cy="${hy}" r="14" fill="#1F66FF" opacity="0.24"/><circle cx="${hx}" cy="${hy}" r="8" fill="#fff"/><circle cx="${hx}" cy="${hy}" r="5.5" fill="#1F66FF"/>
+    </svg>`;
+    const nextIdx = Math.min(spec.cps.length - 1, Math.floor(prog * (spec.cps.length - 1)) + 1);
+    return { svg, nextLabel: spec.cps[nextIdx][2], summary: spec.cps.map((c) => c[2]).join(" → ") };
+  }
+
   function viewNavigation() {
     const countryTrails = navCountry === "All Countries" ? state.trails : state.trails.filter((x) => countryFor(x.state) === navCountry);
     const t = countryTrails.find((x) => x.id === navTrailId) || state.trails.find((x) => x.id === navTrailId) || countryTrails[0] || state.trails[0];
@@ -556,12 +640,8 @@
     const prog = Math.min(1, navKm / Math.max(0.5, t.km));
     const spd = navSec > 0 ? (navKm / (navSec / 3600)).toFixed(1) : "0.0";
     const elev = Math.round(t.elev * (0.25 + 0.75 * prog));
-    const cps = [[60,260,"Start","#174B35"],[150,210,"Water","#1D7874"],[240,175,"Rest","#D18A1F"],[335,128,"CP2","#4F8B5B"],[445,76,"Summit","#D93B30"],[525,165,"Exit","#252B27"]];
-    const idx = Math.min(cps.length - 2, Math.floor(prog * (cps.length - 1)));
-    const lt = prog * (cps.length - 1) - idx;
-    const hx = cps[idx][0] + (cps[idx + 1][0] - cps[idx][0]) * lt;
-    const hy = cps[idx][1] + (cps[idx + 1][1] - cps[idx][1]) * lt;
     const coord = liveCoords ? fmtCoords(liveCoords.lat, liveCoords.lng) : fmtCoords(t.lat + prog * 0.01, t.lng + prog * 0.008);
+    const mapArt = buildTrailMapSvg(t, prog);
 
     return `<div class="stack" style="gap:16px">
       <div class="tabs">
@@ -579,15 +659,8 @@
           </div>
         </div>
         <div class="map-wrap">
-          <svg viewBox="0 0 600 320" preserveAspectRatio="xMidYMid slice">
-            <rect width="600" height="320" fill="#CFE2B3"/>
-            ${[40,80,120,165,210].map((r) => `<circle cx="445" cy="76" r="${r}" fill="none" stroke="#5D7B4A" stroke-width="1.5" opacity="0.32"/>`).join("")}
-            <polyline points="${cps.map((c) => c[0] + "," + c[1]).join(" ")}" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-            <polyline points="${cps.map((c) => c[0] + "," + c[1]).join(" ")}" fill="none" stroke="#174B35" stroke-width="4" stroke-dasharray="10 7" stroke-linecap="round"/>
-            ${cps.map((c) => `<circle cx="${c[0]}" cy="${c[1]}" r="8" fill="#fff"/><circle cx="${c[0]}" cy="${c[1]}" r="5.5" fill="${c[3]}"/><text x="${c[0]}" y="${c[1] + 20}" font-size="11" text-anchor="middle" font-weight="700" fill="#173828">${c[2]}</text>`).join("")}
-            <circle cx="${hx}" cy="${hy}" r="14" fill="#1F66FF" opacity="0.24"/><circle cx="${hx}" cy="${hy}" r="8" fill="#fff"/><circle cx="${hx}" cy="${hy}" r="5.5" fill="#1F66FF"/>
-          </svg>
-          <div class="map-banner"><div class="badge lime">↗</div><div><strong class="small">${flagFor(tc)} ${esc(t.name)}</strong><div class="xs mono" style="color:#B7D879">${coord} ${liveCoords ? "(Live GPS)" : "(Simulated Demo)"}</div></div></div>
+          ${mapArt.svg}
+          <div class="map-banner"><div class="badge lime">↗</div><div><strong class="small">${flagFor(tc)} ${esc(t.name)} • Next: ${esc(mapArt.nextLabel)}</strong><div class="xs mono" style="color:#B7D879">${coord} ${liveCoords ? "(Live GPS)" : "(Simulated Demo)"}</div></div></div>
         </div>
         <div class="grid g-4">
           <div class="stat-tile"><div class="stat-val">${navKm.toFixed(2)} km</div><div class="stat-lbl">Distance</div></div>
@@ -1059,7 +1132,8 @@
       const km = Math.max(0.4, +navKm.toFixed(2));
       const sec = Math.max(60, navSec);
       const gain = Math.round(tr.elev * 0.6);
-      state.sessions.unshift({ id: "s_" + Date.now(), trailId: tr.id, trailName: tr.name, date: Date.now(), km, sec, elev: gain, spd: +(km / (sec / 3600)).toFixed(1), diff: tr.diff, cp: "Start → Water Point → Rest Stop → Summit" });
+      const cpSummary = ((D.TRAIL_MAPS && D.TRAIL_MAPS[tr.id]) ? D.TRAIL_MAPS[tr.id].cps.map((c) => c[2]).join(" → ") : "Start → Water Point → Rest Stop → Summit");
+      state.sessions.unshift({ id: "s_" + Date.now(), trailId: tr.id, trailName: tr.name, date: Date.now(), km, sec, elev: gain, spd: +(km / (sec / 3600)).toFixed(1), diff: tr.diff, cp: cpSummary });
       const u = user(); u.ecoPoints += Math.round(km * 25 + 60);
       navKm = 0; navSec = 0; save(); toast(`Hike saved! ${tr.name} added to history.`); render();
     });

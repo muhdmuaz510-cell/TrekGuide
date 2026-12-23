@@ -41,24 +41,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.data.MapCheckpoint
+import com.example.data.MapTerrainStyle
 import com.example.data.StaticCatalogs
 import com.example.data.TrailEntity
+import com.example.data.TrailMapCatalog
+import com.example.data.TrailMapSpec
 import com.example.ui.components.*
 import com.example.ui.theme.*
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
-
-private data class RouteCheckpoint(val label: String, val kind: String, val fx: Float, val fy: Float)
-
-private val demoCheckpoints = listOf(
-    RouteCheckpoint("Start", "start", 0.12f, 0.84f),
-    RouteCheckpoint("Water Point", "water", 0.28f, 0.68f),
-    RouteCheckpoint("Rest Stop", "rest", 0.45f, 0.56f),
-    RouteCheckpoint("Checkpoint 2", "cp", 0.60f, 0.40f),
-    RouteCheckpoint("Summit", "summit", 0.76f, 0.22f),
-    RouteCheckpoint("Trail Exit", "exit", 0.88f, 0.52f)
-)
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
 
 @SuppressLint("MissingPermission")
 @Composable
@@ -77,6 +74,8 @@ fun NavigationScreen(
         else trails.filter { StaticCatalogs.countryForState(it.state) == selectedCountry }
     }
     val activeTrail = trails.firstOrNull { it.id == selectedTrailId } ?: countryTrails.firstOrNull() ?: trails.firstOrNull()
+    val mapSpec = remember(activeTrail?.id) { TrailMapCatalog.forTrail(activeTrail?.id.orEmpty()) }
+    val checkpoints = mapSpec.checkpoints
 
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Live Map, 1 = Offline Maps, 2 = Terrain Guide
     var isTracking by remember { mutableStateOf(false) }
@@ -274,17 +273,18 @@ fun NavigationScreen(
                     modifier = Modifier
                         .padding(horizontal = 20.dp)
                         .fillMaxWidth()
-                        .height(292.dp)
+                        .height(316.dp)
                         .clip(RoundedCornerShape(24.dp))
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
                 ) {
                     InteractiveTrailMapCanvas(
+                        spec = mapSpec,
                         progress = progressFraction,
                         isTracking = isTracking,
                         modifier = Modifier.fillMaxSize()
                     )
 
-                    // Top floating turn-by-turn pill (inspired by reference screenshot)
+                    // Top floating turn-by-turn pill
                     Surface(
                         color = ForestGreenDeep.copy(alpha = 0.94f),
                         shape = RoundedCornerShape(16.dp),
@@ -308,7 +308,8 @@ fun NavigationScreen(
                                 Icon(Icons.Default.TurnRight, contentDescription = null, tint = ForestGreenDeep, modifier = Modifier.size(20.dp))
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                val nextCp = demoCheckpoints.firstOrNull { it.fx > progressFraction * 0.8f + 0.1f } ?: demoCheckpoints.last()
+                                val nextIdx = ((progressFraction * (checkpoints.size - 1)).toInt() + 1).coerceAtMost(checkpoints.lastIndex)
+                                val nextCp = checkpoints[nextIdx]
                                 Text(
                                     text = "Next: ${nextCp.label}",
                                     style = MaterialTheme.typography.titleSmall,
@@ -328,7 +329,7 @@ fun NavigationScreen(
                         }
                     }
 
-                    // Legend pill at bottom
+                    // Legend pill at bottom left
                     Surface(
                         color = Color.White.copy(alpha = 0.92f),
                         shape = RoundedCornerShape(50),
@@ -336,14 +337,28 @@ fun NavigationScreen(
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             LegendDot(ForestGreen, "Start")
                             LegendDot(InfoTeal, "Water")
                             LegendDot(WarningAmber, "Rest")
-                            LegendDot(SafetyRed, "Summit")
+                            LegendDot(SafetyRed, "Peak")
                         }
+                    }
+
+                    // Scale bar pill at bottom right
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.62f),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp)
+                    ) {
+                        Text(
+                            text = "${mapSpec.scaleLabel} • ${mapSpec.contourIntervalM}m",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -408,7 +423,7 @@ fun NavigationScreen(
                                     finalDist,
                                     finalDur,
                                     finalGain,
-                                    "Start → Water Point → Rest Stop → ${activeTrail.name} Summit",
+                                    checkpoints.joinToString(" → ") { it.label },
                                     "Logged via Smart Navigation GPS tracker."
                                 ) { unlocked ->
                                     summaryDialog = Triple(finalDist, finalDur, unlocked)
@@ -588,69 +603,143 @@ fun NavigationScreen(
 
 @Composable
 private fun InteractiveTrailMapCanvas(
+    spec: TrailMapSpec,
     progress: Float,
     isTracking: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val textMeasurer = rememberTextMeasurer()
+    val bgColors = when (spec.terrain) {
+        MapTerrainStyle.FOREST -> listOf(Color(0xFFD7E6BC), Color(0xFFBACF98), Color(0xFFA2BF84))
+        MapTerrainStyle.HIGHLAND -> listOf(Color(0xFFCDE1DA), Color(0xFFADCAC0), Color(0xFF93B7AE))
+        MapTerrainStyle.VOLCANIC -> listOf(Color(0xFFE7D8C3), Color(0xFFD4BE9E), Color(0xFFC1A682))
+        MapTerrainStyle.COASTAL -> listOf(Color(0xFFD6E6C6), Color(0xFFBBD6AD), Color(0xFFA4C59B))
+        MapTerrainStyle.RESERVOIR -> listOf(Color(0xFFD4E6C5), Color(0xFFB7D3A8), Color(0xFF9FC093))
+        MapTerrainStyle.GRASSLAND -> listOf(Color(0xFFE5E6B8), Color(0xFFCED494), Color(0xFFB8C27C))
+        MapTerrainStyle.QUARTZ -> listOf(Color(0xFFDFE2D5), Color(0xFFC6CBB7), Color(0xFFAEB59F))
+    }
+    val contourColor = when (spec.terrain) {
+        MapTerrainStyle.VOLCANIC -> Color(0xFF755233)
+        MapTerrainStyle.QUARTZ -> Color(0xFF565D4D)
+        MapTerrainStyle.HIGHLAND -> Color(0xFF3E655D)
+        else -> Color(0xFF4F7040)
+    }
+    val waterFill = when (spec.terrain) {
+        MapTerrainStyle.VOLCANIC -> Color(0xFF3FAEB0)
+        MapTerrainStyle.COASTAL -> Color(0xFF4B9EB5)
+        else -> Color(0xFF5FA3BD)
+    }
+    val cps = spec.checkpoints
+
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
 
-        // Topographic terrain base
-        drawRect(
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFD5E6B8), Color(0xFFB3CF94), Color(0xFF9AC083))
-            )
-        )
+        // Biome terrain base
+        drawRect(brush = Brush.linearGradient(colors = bgColors))
 
-        // Contour elevation rings
-        val centerPeak = Offset(w * 0.76f, h * 0.24f)
-        for (i in 1..6) {
-            drawCircle(
-                color = Color(0xFF5D7B4A).copy(alpha = 0.28f),
-                radius = i * minOf(w, h) * 0.14f,
-                center = centerPeak,
-                style = Stroke(width = 2f)
-            )
+        // Subtle cartographic grid lines
+        val gridColor = Color.White.copy(alpha = 0.24f)
+        for (i in 1..4) {
+            drawLine(gridColor, Offset(w * i / 5f, 0f), Offset(w * i / 5f, h), strokeWidth = 1f)
+            drawLine(gridColor, Offset(0f, h * i / 5f), Offset(w, h * i / 5f), strokeWidth = 1f)
         }
 
-        // Secondary hill contours
-        val hill2 = Offset(w * 0.24f, h * 0.72f)
-        for (i in 1..3) {
-            drawCircle(
-                color = Color(0xFF4F8B5B).copy(alpha = 0.22f),
-                radius = i * minOf(w, h) * 0.12f,
-                center = hill2,
-                style = Stroke(width = 1.6f)
-            )
-        }
-
-        // Planned trail polyline
-        val trailPath = Path().apply {
-            moveTo(w * demoCheckpoints[0].fx, h * demoCheckpoints[0].fy)
-            for (i in 1 until demoCheckpoints.size) {
-                val p = demoCheckpoints[i]
-                lineTo(w * p.fx, h * p.fy)
+        // Topographic elevation contours unique per trail
+        spec.peaks.forEach { peak ->
+            val center = Offset(w * peak.fx, h * peak.fy)
+            val baseR = minOf(w, h) * peak.scale
+            for (i in 1..peak.rings) {
+                val r = baseR * i
+                drawOval(
+                    color = contourColor.copy(alpha = if (i == 1 && peak.isCrater) 0.55f else 0.26f),
+                    topLeft = Offset(center.x - r * 1.18f, center.y - r * 0.86f),
+                    size = androidx.compose.ui.geometry.Size(r * 2.36f, r * 1.72f),
+                    style = Stroke(width = if (i % 2 == 0) 2.2f else 1.4f)
+                )
             }
+            // Faint summit peak triangle
+            drawCircle(color = contourColor.copy(alpha = 0.35f), radius = 3.5f, center = center)
+        }
+
+        // Water body (lake / crater lake / sea / reservoir / dam)
+        if (spec.waterPolygon.size >= 3) {
+            val waterPath = Path().apply {
+                moveTo(w * spec.waterPolygon[0].first, h * spec.waterPolygon[0].second)
+                for (i in 1 until spec.waterPolygon.size) {
+                    lineTo(w * spec.waterPolygon[i].first, h * spec.waterPolygon[i].second)
+                }
+                close()
+            }
+            drawPath(waterPath, color = waterFill.copy(alpha = 0.72f))
+            drawPath(waterPath, color = Color.White.copy(alpha = 0.55f), style = Stroke(width = 2.5f))
+        }
+
+        // Winding river or stream
+        if (spec.riverPath.size >= 2) {
+            val river = Path().apply {
+                moveTo(w * spec.riverPath[0].first, h * spec.riverPath[0].second)
+                for (i in 1 until spec.riverPath.size) {
+                    val prev = spec.riverPath[i - 1]
+                    val curr = spec.riverPath[i]
+                    val cx = w * (prev.first + curr.first) / 2f
+                    val cy = h * prev.second
+                    quadraticTo(cx, cy, w * curr.first, h * curr.second)
+                }
+            }
+            drawPath(river, color = Color(0xFF4F9CB8).copy(alpha = 0.72f), style = Stroke(width = 4.5f, cap = StrokeCap.Round))
+        }
+
+        // Unique smooth route path
+        val routePath = Path().apply {
+            moveTo(w * cps[0].fx, h * cps[0].fy)
+            for (i in 1 until cps.size) {
+                val p0 = cps[i - 1]
+                val p1 = cps[i]
+                val mx = w * (p0.fx + p1.fx) / 2f
+                val my = h * (p0.fy + p1.fy) / 2f
+                quadraticTo(w * p0.fx, h * p0.fy, mx, my)
+            }
+            lineTo(w * cps.last().fx, h * cps.last().fy)
         }
         drawPath(
-            path = trailPath,
-            color = Color.White.copy(alpha = 0.85f),
-            style = Stroke(width = 12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path = routePath,
+            color = Color.White.copy(alpha = 0.9f),
+            style = Stroke(width = 11f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
         drawPath(
-            path = trailPath,
+            path = routePath,
             color = ForestGreen,
             style = Stroke(
-                width = 6f,
+                width = 5.5f,
                 cap = StrokeCap.Round,
                 join = StrokeJoin.Round,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 10f))
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f))
             )
         )
 
-        // Draw checkpoint markers
-        demoCheckpoints.forEach { cp ->
+        // Highlighted completed segment
+        val segCount = (cps.size - 1).coerceAtLeast(1)
+        val scaled = (progress * segCount).coerceIn(0f, segCount.toFloat())
+        val idx = scaled.toInt().coerceAtMost(segCount - 1)
+        val localT = scaled - idx
+        val hikerPos = Offset(
+            x = w * (cps[idx].fx + (cps[idx + 1].fx - cps[idx].fx) * localT),
+            y = h * (cps[idx].fy + (cps[idx + 1].fy - cps[idx].fy) * localT)
+        )
+        if (progress > 0f) {
+            val donePath = Path().apply {
+                moveTo(w * cps[0].fx, h * cps[0].fy)
+                for (i in 1..idx) {
+                    lineTo(w * cps[i].fx, h * cps[i].fy)
+                }
+                lineTo(hikerPos.x, hikerPos.y)
+            }
+            drawPath(donePath, color = Color(0xFF1F66FF), style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+
+        // Draw checkpoints & real trail names
+        cps.forEachIndexed { i, cp ->
             val pt = Offset(w * cp.fx, h * cp.fy)
             val color = when (cp.kind) {
                 "start" -> ForestGreen
@@ -660,27 +749,44 @@ private fun InteractiveTrailMapCanvas(
                 "exit" -> CharcoalText
                 else -> NatureGreen
             }
-            drawCircle(color = Color.White, radius = 12f, center = pt)
-            drawCircle(color = color, radius = 8f, center = pt)
+            drawCircle(color = Color.White, radius = 11f, center = pt)
+            drawCircle(color = color, radius = 7.5f, center = pt)
+
+            // Label every checkpoint cleanly
+            val measured = textMeasurer.measure(
+                text = cp.label,
+                style = TextStyle(color = ForestGreenDeep, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
+            )
+            val lx = (pt.x - measured.size.width / 2f).coerceIn(8f, w - measured.size.width - 8f)
+            val ly = if (i % 2 == 0) (pt.y + 13f).coerceAtMost(h - 46f) else (pt.y - measured.size.height - 13f).coerceAtLeast(126f)
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.82f),
+                topLeft = Offset(lx - 4f, ly - 1f),
+                size = androidx.compose.ui.geometry.Size(measured.size.width + 8f, measured.size.height + 2f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f)
+            )
+            drawText(measured, topLeft = Offset(lx, ly))
         }
 
-        // Live hiker marker interpolated along checkpoints
-        val segCount = demoCheckpoints.size - 1
-        val scaled = (progress * segCount).coerceIn(0f, segCount.toFloat())
-        val idx = scaled.toInt().coerceAtMost(segCount - 1)
-        val localT = scaled - idx
-        val a = demoCheckpoints[idx]
-        val b = demoCheckpoints[idx + 1]
-        val hikerPos = Offset(
-            x = w * (a.fx + (b.fx - a.fx) * localT),
-            y = h * (a.fy + (b.fy - a.fy) * localT)
-        )
+        // Live North Compass Rose (top right below banner)
+        val nCenter = Offset(w - 30f, 108f)
+        drawCircle(color = Color.White.copy(alpha = 0.85f), radius = 16f, center = nCenter)
+        val northTri = Path().apply {
+            moveTo(nCenter.x, nCenter.y - 11f)
+            lineTo(nCenter.x - 4.5f, nCenter.y + 2f)
+            lineTo(nCenter.x + 4.5f, nCenter.y + 2f)
+            close()
+        }
+        drawPath(northTri, color = SafetyRed)
+        val nText = textMeasurer.measure("N", style = TextStyle(color = ForestGreenDeep, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold))
+        drawText(nText, topLeft = Offset(nCenter.x - nText.size.width / 2f, nCenter.y + 2f))
 
+        // Live hiker marker
         if (isTracking) {
-            drawCircle(color = Color(0xFF2979FF).copy(alpha = 0.25f), radius = 32f, center = hikerPos)
+            drawCircle(color = Color(0xFF2979FF).copy(alpha = 0.25f), radius = 30f, center = hikerPos)
         }
-        drawCircle(color = Color.White, radius = 15f, center = hikerPos)
-        drawCircle(color = Color(0xFF1F66FF), radius = 10f, center = hikerPos)
+        drawCircle(color = Color.White, radius = 14f, center = hikerPos)
+        drawCircle(color = Color(0xFF1F66FF), radius = 9f, center = hikerPos)
     }
 }
 
