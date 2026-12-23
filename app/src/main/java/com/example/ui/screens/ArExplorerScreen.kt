@@ -53,6 +53,7 @@ fun ArExplorerScreen(
     val context = LocalContext.current
 
     var selectedCategory by remember { mutableStateOf("All") }
+    var selectedCountry by remember { mutableStateOf("All Countries") }
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var pickedUri by remember { mutableStateOf<Uri?>(null) }
     var isScanning by remember { mutableStateOf(false) }
@@ -106,9 +107,11 @@ fun ArExplorerScreen(
         label = "scanY"
     )
 
-    val filteredCatalog = remember(selectedCategory) {
-        if (selectedCategory == "All") StaticCatalogs.arNatureCatalog
-        else StaticCatalogs.arNatureCatalog.filter { it.category == selectedCategory }
+    val filteredCatalog = remember(selectedCategory, selectedCountry) {
+        StaticCatalogs.arNatureCatalog.filter { entry ->
+            (selectedCategory == "All" || entry.category == selectedCategory) &&
+                (selectedCountry == "All Countries" || entry.country == selectedCountry)
+        }
     }
 
     Column(
@@ -129,7 +132,7 @@ fun ArExplorerScreen(
         ) {
             item {
                 SimulationNoticeBanner(
-                    text = "SIMULATED AR RECOGNITION: Scans match locally curated Malaysian flora, fauna, and landmarks—no live vision AI API connected."
+                    text = "SIMULATED AR RECOGNITION: Scans match locally curated Malaysia & Southeast Asian flora, fauna, and landmarks—no live vision AI API connected."
                 )
             }
 
@@ -264,7 +267,7 @@ fun ArExplorerScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(entry.category.uppercase(), style = MaterialTheme.typography.labelSmall, color = ForestGreen)
+                                        Text("${entry.category.uppercase()} • ${StaticCatalogs.flagForCountry(entry.country)} ${entry.country.uppercase()}", style = MaterialTheme.typography.labelSmall, color = ForestGreen)
                                         Text(entry.name, style = MaterialTheme.typography.headlineSmall)
                                         Text(
                                             entry.scientificName,
@@ -300,6 +303,16 @@ fun ArExplorerScreen(
                         )
                     }
                 }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(StaticCatalogs.countries) { c ->
+                        val label = if (c == "All Countries") "All Countries" else "${StaticCatalogs.flagForCountry(c)} $c"
+                        FilterChip(
+                            selected = selectedCountry == c,
+                            onClick = { selectedCountry = c },
+                            label = { Text(label) }
+                        )
+                    }
+                }
             }
 
             items(filteredCatalog, key = { it.id }) { item ->
@@ -326,7 +339,7 @@ fun ArExplorerScreen(
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(item.name, style = MaterialTheme.typography.titleSmall)
-                            Text(item.category, style = MaterialTheme.typography.labelSmall, color = ForestGreen)
+                            Text("${item.category} • ${StaticCatalogs.flagForCountry(item.country)} ${item.country}", style = MaterialTheme.typography.labelSmall, color = ForestGreen)
                             Text(item.description, style = MaterialTheme.typography.bodySmall, maxLines = 2, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

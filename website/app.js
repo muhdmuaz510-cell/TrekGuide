@@ -202,7 +202,7 @@
   let liveCoords = null;
   let exploreFilter = { q: "", country: "All Countries", diff: "All", dist: "Any", fav: false };
   let guideFilter = { tab: "list", q: "", country: "All Countries", loc: "All", maxPrice: 400 };
-  let arState = { cat: "All", img: null, scanning: false, match: null, seed: 0 };
+  let arState = { cat: "All", country: "All Countries", img: null, scanning: false, match: null, seed: 0 };
   let aiResults = [];
   let commTab = "feed";
   let prayerState = { presetId: "kl", lat: 3.0956, lng: 101.6562, label: "🇲🇾 Kuala Lumpur / Bukit Gasing", tz: 8, tzLabel: "MYT", heading: 292, liveGps: false };
@@ -1007,10 +1007,13 @@
   }
 
   function viewAr() {
-    const list = arState.cat === "All" ? D.AR_CATALOG : D.AR_CATALOG.filter((x) => x.category === arState.cat || x.cat === arState.cat);
+    const list = D.AR_CATALOG.filter((x) =>
+      (arState.cat === "All" || x.category === arState.cat || x.cat === arState.cat) &&
+      (arState.country === "All Countries" || (x.country || "Malaysia") === arState.country)
+    );
     const m = arState.match;
     return `<div class="stack" style="gap:16px">
-      <div class="notice"><span>ℹ</span><span><strong>Simulated AR Recognition:</strong> Matches uploaded photos locally against curated Malaysian flora, fauna, and landmarks.</span></div>
+      <div class="notice"><span>ℹ</span><span><strong>Simulated AR Recognition:</strong> Matches uploaded photos locally against curated <strong>Malaysia & Southeast Asian</strong> flora, fauna, and landmarks.</span></div>
       <div class="ar-box">
         ${arState.img ? `<img src="${arState.img}" alt="Uploaded nature photo" />` : scenicSvg(m ? m.theme : "mossy")}
         <div class="ar-frame">${arState.scanning ? `<div class="scan-line"></div>` : ""}</div>
@@ -1020,14 +1023,24 @@
         <button class="btn outline" id="ar-demo">✦ Run Simulated Scan</button>
       </div>
       ${m && !arState.scanning ? `<div class="card stack">
-        <div class="between"><div><div class="xs muted">${esc(m.cat.toUpperCase())}</div><h3>${esc(m.name)}</h3><em class="small muted">${esc(m.sci)}</em></div><span class="badge">Simulated</span></div>
+        <div class="between"><div><div class="xs muted">${esc(m.cat.toUpperCase())} • ${flagFor(m.country || "Malaysia")} ${esc((m.country || "Malaysia").toUpperCase())}</div><h3>${esc(m.name)}</h3><em class="small muted">${esc(m.sci)}</em></div><span class="badge">Simulated</span></div>
         <p class="small" style="margin:0">${esc(m.desc)}</p>
         <div class="small"><strong>Habitat:</strong> ${esc(m.habitat)}</div>
         <div class="small"><strong>Interesting Facts:</strong> ${esc(m.facts)}</div>
         <div class="small"><strong>Environmental Importance:</strong> ${esc(m.eco)}</div>
       </div>` : ""}
-      <div class="row wrap">${["All", "Plants", "Animals", "Landmarks"].map((c) => `<button class="chip ${arState.cat === c ? "active" : ""}" data-arcat="${c}">${c}</button>`).join("")}</div>
-      <div class="grid g-auto">${list.map((x) => `<div class="card stack" style="cursor:pointer" data-arpick="${x.id}"><strong>${esc(x.name)}</strong><div class="xs muted">${esc(x.cat)} • ${esc(x.sci)}</div><div class="small">${esc(x.desc)}</div></div>`).join("")}</div>
+      <div class="stack" style="gap:8px">
+        <div class="row wrap">${["All", "Plants", "Animals", "Landmarks"].map((c) => `<button class="chip ${arState.cat === c ? "active" : ""}" data-arcat="${c}">${c}</button>`).join("")}</div>
+        <div class="row wrap">${D.COUNTRIES.map((c) => `<button class="chip ${arState.country === c ? "active" : ""}" data-arcountry="${esc(c)}">${c === "All Countries" ? "All Countries" : flagFor(c) + " " + esc(c)}</button>`).join("")}</div>
+      </div>
+      <div class="grid g-auto">${list.map((x) => {
+        const xc = x.country || "Malaysia";
+        return `<div class="card stack" style="cursor:pointer" data-arpick="${x.id}">
+          <div class="between"><strong>${esc(x.name)}</strong><span class="xs" style="white-space:nowrap">${flagFor(xc)}</span></div>
+          <div class="xs muted">${esc(x.cat)} • ${esc(xc)} • ${esc(x.sci)}</div>
+          <div class="small">${esc(x.desc)}</div>
+        </div>`;
+      }).join("")}</div>
     </div>`;
   }
 
@@ -1383,7 +1396,10 @@
     const runAr = () => {
       arState.scanning = true; arState.seed += 1; render();
       setTimeout(() => {
-        const pool = arState.cat === "All" ? D.AR_CATALOG : D.AR_CATALOG.filter((x) => x.cat === arState.cat);
+        const pool = D.AR_CATALOG.filter((x) =>
+          (arState.cat === "All" || x.cat === arState.cat) &&
+          (arState.country === "All Countries" || (x.country || "Malaysia") === arState.country)
+        );
         arState.match = pool[arState.seed % pool.length] || D.AR_CATALOG[0];
         arState.scanning = false; render();
       }, 1200);
@@ -1397,6 +1413,7 @@
     });
     document.getElementById("ar-demo")?.addEventListener("click", runAr);
     document.querySelectorAll("[data-arcat]").forEach((b) => b.addEventListener("click", () => { arState.cat = b.dataset.arcat; render(); }));
+    document.querySelectorAll("[data-arcountry]").forEach((b) => b.addEventListener("click", () => { arState.country = b.dataset.arcountry; render(); }));
     document.querySelectorAll("[data-arpick]").forEach((b) => b.addEventListener("click", () => { arState.match = D.AR_CATALOG.find((x) => x.id === b.dataset.arpick); arState.img = null; render(); }));
 
     // AI Planner bindings

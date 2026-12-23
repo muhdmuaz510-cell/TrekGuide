@@ -9,7 +9,8 @@ data class NatureEntry(
     val description: String,
     val facts: String,
     val ecoImportance: String,
-    val artTheme: String
+    val artTheme: String,
+    val country: String = "Malaysia"
 )
 
 data class BadgeDefinition(
@@ -247,6 +248,126 @@ object StaticCatalogs {
             facts = "Formed over 200 million years ago during ancient tectonic heating along the Kuala Lumpur fault zone.",
             ecoImportance = "Rare quartz-cliff microclimate supporting five endemic plant species found nowhere else globally.",
             artTheme = "tabur"
+        ),
+        NatureEntry(
+            id = "nat_edelweiss",
+            name = "Javanese Edelweiss",
+            scientificName = "Anaphalis javanica",
+            category = "Plants",
+            habitat = "Volcanic ash slopes and alpine meadows on Mount Bromo, Semeru, and Rinjani (2,000m–3,500m).",
+            description = "Protected silver-white alpine shrub whose tiny everlasting blooms survive harsh volcanic winds and cold nights.",
+            facts = "Known locally as Bunga Abadi ('eternal flower'); picking wild blossoms is strictly prohibited inside national parks.",
+            ecoImportance = "Pioneer species that stabilizes loose volcanic ash and provides vital nectar for high-altitude insects.",
+            artTheme = "bromo",
+            country = "Indonesia"
+        ),
+        NatureEntry(
+            id = "nat_moon_orchid",
+            name = "Moon Orchid (Anggrek Bulan)",
+            scientificName = "Phalaenopsis amabilis",
+            category = "Plants",
+            habitat = "Humid montane rainforest trunks across Java, Sumatra, Kalimantan, and Sulawesi.",
+            description = "Indonesia's national 'Flower of Charm', bearing arching sprays of luminous white petals with golden throats.",
+            facts = "An epiphyte that clings harmlessly to forest bark and absorbs moisture directly from tropical cloud mist.",
+            ecoImportance = "Indicates mature, clean rainforest canopies and shelters tiny symbiotic fungi on tree branches.",
+            artTheme = "rinjani",
+            country = "Indonesia"
+        ),
+        NatureEntry(
+            id = "nat_siamese_maple",
+            name = "Phu Kradueng Red Maple",
+            scientificName = "Acer calcaratum",
+            category = "Plants",
+            habitat = "Cool sandstone plateau streams and mossy forest clearings in Phu Kradueng National Park, Loei.",
+            description = "Rare tropical highland maple whose palmate leaves blaze scarlet-crimson during Thailand's cool dry season.",
+            facts = "Peak colour typically appears between December and January, dusting mossy boulders with bright red leaves.",
+            ecoImportance = "Regulates stream microclimates and provides seasonal organic litter across fragile plateau soils.",
+            artTheme = "kradueng",
+            country = "Thailand"
+        ),
+        NatureEntry(
+            id = "nat_rhododendron_th",
+            name = "Kularb Pan Pi (Thai Rhododendron)",
+            scientificName = "Rhododendron arboreum",
+            category = "Plants",
+            habitat = "Mist-shrouded ridges above 2,000m on Doi Inthanon and Kew Mae Pan Nature Trail, Chiang Mai.",
+            description = "Gnarled cloud-forest tree crowned with vivid scarlet bell-shaped flower clusters in cool winter air.",
+            facts = "The Thai name translates to 'thousand-year rose' because trees can live for centuries along windy summits.",
+            ecoImportance = "Critical winter nectar source for highland sunbirds and pollinators in northern cloud forests.",
+            artTheme = "inthanon",
+            country = "Thailand"
+        ),
+        NatureEntry(
+            id = "nat_vanda",
+            name = "Vanda Miss Joaquim",
+            scientificName = "Papilionanthe Miss Joaquim",
+            category = "Plants",
+            habitat = "Sunlit tropical garden margins and nature park fringes across Singapore.",
+            description = "Singapore's national flower, a resilient violet-pink hybrid orchid with a striking orange-spotted lip.",
+            facts = "Discovered in 1893 by horticulturist Agnes Joaquim—making Singapore the first nation to choose a hybrid flower.",
+            ecoImportance = "Symbol of biodiversity conservation and urban pollinator corridors linking Singapore's green reserves.",
+            artTheme = "macritchie",
+            country = "Singapore"
+        ),
+        NatureEntry(
+            id = "nat_tempinis",
+            name = "Tempinis (Ironwood Tree)",
+            scientificName = "Streblus elongatus",
+            category = "Plants",
+            habitat = "Primary lowland dipterocarp rainforest slopes inside Bukit Timah Nature Reserve.",
+            description = "Tall native hardwood famous for exceptionally dense termite-resistant timber and glossy green canopy foliage.",
+            facts = "So valued historically that Tampines town in eastern Singapore was named after stands of this tree.",
+            ecoImportance = "Anchors primary rainforest soils and shelters flying lemurs, squirrels, and native forest birds.",
+            artTheme = "bukit_timah",
+            country = "Singapore"
+        ),
+        NatureEntry(
+            id = "nat_fansipan_azalea",
+            name = "Fansipan Rhododendron",
+            scientificName = "Rhododendron sinofalconeri",
+            category = "Plants",
+            habitat = "Sub-alpine mossy ridges between 2,200m and 3,000m in Hoang Lien National Park, Sa Pa.",
+            description = "Ancient twisted mountain rhododendron bursting into crimson, rose, and golden blooms every spring.",
+            facts = "Fansipan is called the 'Kingdom of Rhododendrons', home to over 40 wild alpine azalea species.",
+            ecoImportance = "Stabilizes steep misty mountain slopes and traps cloud moisture feeding highland streams.",
+            artTheme = "fansipan",
+            country = "Vietnam"
+        ),
+        NatureEntry(
+            id = "nat_dalat_cherry",
+            name = "Mai Anh Dao (Da Lat Cherry)",
+            scientificName = "Prunus cerasoides",
+            category = "Plants",
+            habitat = "Langbiang mountain foothills and pine-lined valleys across the Da Lat highlands.",
+            description = "Wild Himalayan cherry blossom draping Vietnam's misty highland slopes in soft pink blooms each January.",
+            facts = "Unlike lowland blossoms, Mai Anh Dao thrives in crisp mountain air around 1,500m elevation.",
+            ecoImportance = "Supports overwintering highland bees, bulbuls, and sustainable eco-tourism in Lam Dong.",
+            artTheme = "langbiang",
+            country = "Vietnam"
+        ),
+        NatureEntry(
+            id = "nat_dwarf_bamboo",
+            name = "Pulag Dwarf Bamboo",
+            scientificName = "Yushania niitakayamensis",
+            category = "Plants",
+            habitat = "Windswept rolling summit grasslands above 2,600m on Mount Pulag, Benguet.",
+            description = "Golden-green cold-hardy dwarf bamboo carpeting Luzon's highest peaks beneath a dramatic sea of clouds.",
+            facts = "Shifts from emerald green in monsoon months to glowing honey-gold during cold dawn frosts (0–4°C).",
+            ecoImportance = "Prevents high-altitude erosion on exposed ridges and cushions fragile sub-alpine grassland habitats.",
+            artTheme = "pulag",
+            country = "Philippines"
+        ),
+        NatureEntry(
+            id = "nat_waling_waling",
+            name = "Waling-Waling Orchid",
+            scientificName = "Vanda sanderiana",
+            category = "Plants",
+            habitat = "High dipterocarp branches in humid forests along the slopes of Mount Apo, Mindanao.",
+            description = "Known as the 'Queen of Philippine Orchids', displaying large speckled rose-and-amber blooms.",
+            facts = "Endemic to Mindanao and prized by Indigenous Bagobo communities who traditionally revered it as sacred.",
+            ecoImportance = "Critically threatened by habitat loss; thriving wild populations signify healthy old-growth forest.",
+            artTheme = "apo",
+            country = "Philippines"
         ),
         NatureEntry(
             id = "nat_mossy",
