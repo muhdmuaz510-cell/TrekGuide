@@ -192,6 +192,8 @@
   let page = "home";
   let authMode = "login";
   let navTab = "map";
+  let navMapMode = "google"; // "google" | "topo"
+  let gmapLayer = "p"; // p = terrain, k = satellite, m = road map
   let navCountry = "All Countries";
   let navTrailId = "bukit_broga";
   let navTimer = null;
@@ -907,19 +909,46 @@
         <div class="between wrap">
           <select class="select" id="nav-trail" style="max-width:340px" ${navRunning ? "disabled" : ""}>${countryTrails.map((x) => { const xc = countryFor(x.state); return `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${flagFor(xc)} ${esc(x.name)}</option>`; }).join("")}</select>
           <div class="row wrap">
+            <a class="btn outline sm" style="text-decoration:none" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(t.lat + "," + t.lng)}" target="_blank" rel="noopener noreferrer">🧭 Directions ↗</a>
             <button class="btn outline sm" data-nav="prayer">☪ Qibla & Prayer (Free)</button>
             <button class="btn outline sm" id="req-gps">◎ Request Browser GPS</button>
           </div>
         </div>
-        <div class="map-wrap">
-          ${mapArt.svg}
-          <div class="map-banner"><div class="badge lime">↗</div><div><strong class="small">${flagFor(tc)} ${esc(t.name)} • Next: ${esc(mapArt.nextLabel)}</strong><div class="xs mono" style="color:#B7D879">${coord} ${liveCoords ? "(Live GPS)" : "(Simulated Demo)"}</div></div></div>
+        <div class="between wrap" style="gap:8px">
+          <div class="row wrap" style="gap:6px">
+            <button class="chip ${navMapMode === "google" ? "active" : ""}" data-mapmode="google">🗺 Google Maps</button>
+            <button class="chip ${navMapMode === "topo" ? "active" : ""}" data-mapmode="topo">⛰ Topo Route</button>
+          </div>
+          ${navMapMode === "google" ? `<div class="row wrap" style="gap:6px">
+            ${[["p","Terrain"],["k","Satellite"],["m","Map"]].map(([k,lbl]) => `<button class="chip ${gmapLayer === k ? "active" : ""}" data-gmaplayer="${k}">${lbl}</button>`).join("")}
+          </div>` : ""}
         </div>
+        <div class="map-wrap ${navMapMode === "google" ? "gmap-wrap" : ""}">
+          ${navMapMode === "google" ? `
+            <iframe
+              class="gmap-iframe"
+              title="Google Maps — ${esc(t.name)}"
+              src="https://maps.google.com/maps?q=${encodeURIComponent(t.lat + "," + t.lng)}&z=13&t=${encodeURIComponent(gmapLayer)}&output=embed"
+              loading="lazy"
+              referrerpolicy="no-referrer-when-downgrade"
+              allowfullscreen
+            ></iframe>
+          ` : `
+            ${mapArt.svg}
+            <div class="map-banner"><div class="badge lime">↗</div><div><strong class="small">${flagFor(tc)} ${esc(t.name)} • Next: ${esc(mapArt.nextLabel)}</strong><div class="xs mono" style="color:#B7D879">${coord} ${liveCoords ? "(Live GPS)" : "(Trailhead GPS)"}</div></div></div>
+          `}
+        </div>
+        ${navMapMode === "google" ? `
+          <div class="card between wrap" style="padding:10px 14px;gap:8px">
+            <div class="xs"><strong>${flagFor(tc)} ${esc(t.name)}</strong> • <span class="mono muted">${coord}</span>${D.TRAIL_MAPS && D.TRAIL_MAPS[t.id] ? `<div class="xs muted" style="margin-top:3px">Route: ${esc(D.TRAIL_MAPS[t.id].cps.map((c) => c[2]).join(" → "))}</div>` : ""}</div>
+            <a class="btn sm outline" style="text-decoration:none" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.lat + "," + t.lng)}" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>
+          </div>
+        ` : ""}
         <div class="grid g-4">
-          <div class="stat-tile"><div class="stat-val">${navKm.toFixed(2)} km</div><div class="stat-lbl">Distance</div></div>
-          <div class="stat-tile"><div class="stat-val">${fmtTime(navSec)}</div><div class="stat-lbl">Duration</div></div>
-          <div class="stat-tile"><div class="stat-val">${elev}m</div><div class="stat-lbl">Elevation</div></div>
-          <div class="stat-tile"><div class="stat-val">${spd} km/h</div><div class="stat-lbl">Avg Speed</div></div>
+          <div class="stat-tile"><div class="stat-val" id="nav-stat-km">${navKm.toFixed(2)} km</div><div class="stat-lbl">Distance</div></div>
+          <div class="stat-tile"><div class="stat-val" id="nav-stat-sec">${fmtTime(navSec)}</div><div class="stat-lbl">Duration</div></div>
+          <div class="stat-tile"><div class="stat-val" id="nav-stat-elev">${elev}m</div><div class="stat-lbl">Elevation</div></div>
+          <div class="stat-tile"><div class="stat-val" id="nav-stat-spd">${spd} km/h</div><div class="stat-lbl">Avg Speed</div></div>
         </div>
         <div class="row wrap">
           ${!navRunning ? `<button class="btn" id="nav-start">▶ Start Hiking Session</button>` : `<button class="btn outline" id="nav-pause">${navPaused ? "▶ Resume" : "⏸ Pause"}</button><button class="btn danger" id="nav-stop">■ Finish & Save Summary</button>`}
@@ -1375,7 +1404,7 @@
         <div class="small"><strong>Permits:</strong> ${esc(t.permit)}</div>
         <div class="small"><strong>Safety:</strong> ${esc(t.safety)}</div>
         <div class="small"><strong>Best Season:</strong> ${esc(t.best)}</div>
-        <div class="row"><button class="btn" id="m-nav">Navigate Here</button><button class="btn outline" id="m-close">Close</button></div>
+        <div class="row wrap"><button class="btn" id="m-nav">Navigate Here</button><a class="btn outline" style="text-decoration:none" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(t.lat + "," + t.lng)}" target="_blank" rel="noopener noreferrer">Google Maps ↗</a><button class="btn outline" id="m-close">Close</button></div>
       </div>`);
       document.getElementById("m-close").onclick = closeModal;
       document.getElementById("m-nav").onclick = () => { navTrailId = t.id; page = "navigation"; navTab = "map"; closeModal(); render(); };
@@ -1397,6 +1426,8 @@
 
     // Navigation bindings
     document.querySelectorAll("[data-navtab]").forEach((b) => b.addEventListener("click", () => { navTab = b.dataset.navtab; render(); }));
+    document.querySelectorAll("[data-mapmode]").forEach((b) => b.addEventListener("click", () => { navMapMode = b.dataset.mapmode; render(); }));
+    document.querySelectorAll("[data-gmaplayer]").forEach((b) => b.addEventListener("click", () => { gmapLayer = b.dataset.gmaplayer; render(); }));
     document.querySelectorAll("[data-navcountry]").forEach((b) => b.addEventListener("click", () => {
       navCountry = b.dataset.navcountry;
       const list = navCountry === "All Countries" ? state.trails : state.trails.filter((x) => countryFor(x.state) === navCountry);
@@ -1420,7 +1451,21 @@
         if (!navRunning || navPaused) return;
         const tr = state.trails.find((x) => x.id === navTrailId) || state.trails[0];
         navSec += 1; navKm = Math.min(tr.km, navKm + 0.015);
-        if (page === "navigation" && navTab === "map") render();
+        if (page === "navigation" && navTab === "map") {
+          if (navMapMode === "google") {
+            const p = Math.min(1, navKm / Math.max(0.5, tr.km));
+            const elKm = document.getElementById("nav-stat-km");
+            const elSec = document.getElementById("nav-stat-sec");
+            const elElev = document.getElementById("nav-stat-elev");
+            const elSpd = document.getElementById("nav-stat-spd");
+            if (elKm) elKm.textContent = `${navKm.toFixed(2)} km`;
+            if (elSec) elSec.textContent = fmtTime(navSec);
+            if (elElev) elElev.textContent = `${Math.round(tr.elev * (0.25 + 0.75 * p))}m`;
+            if (elSpd) elSpd.textContent = `${(navKm / (navSec / 3600)).toFixed(1)} km/h`;
+          } else {
+            render();
+          }
+        }
       }, 1000);
       render();
     });

@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,7 @@ fun TrailDetailScreen(
     onBookGuide: () -> Unit
 ) {
     BackHandler(onBack = onBack)
+    val context = LocalContext.current
 
     if (trail == null) {
         Column(Modifier.fillMaxSize()) {
@@ -183,6 +185,16 @@ fun TrailDetailScreen(
                             Text(if (trail.isOfflineSaved) "Saved Offline" else "Save Map (${trail.offlineSizeMb} MB)")
                         }
                     }
+                }
+
+                OutlinedButton(
+                    onClick = { openInGoogleMaps(context, trail.startLat, trail.startLng, trail.name) },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("detail_open_google_maps")
+                ) {
+                    Icon(Icons.Default.Directions, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Directions in Google Maps")
                 }
 
                 InfoSectionCard("About This Trail", Icons.Default.MenuBook) {

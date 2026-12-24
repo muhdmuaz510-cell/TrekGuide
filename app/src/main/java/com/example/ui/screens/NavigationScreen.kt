@@ -78,6 +78,7 @@ fun NavigationScreen(
     val checkpoints = mapSpec.checkpoints
 
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Live Map, 1 = Offline Maps, 2 = Terrain Guide
+    var useGoogleMaps by remember { mutableStateOf(isMapsApiKeyConfigured()) }
     var isTracking by remember { mutableStateOf(false) }
     var isPaused by remember { mutableStateOf(false) }
     var elapsedSeconds by remember { mutableLongStateOf(0L) }
@@ -182,6 +183,16 @@ fun NavigationScreen(
                         }
                         FilledTonalIconButton(
                             onClick = {
+                                activeTrail?.let {
+                                    openInGoogleMaps(context, it.startLat, it.startLng, it.name)
+                                }
+                            },
+                            modifier = Modifier.testTag("nav_open_directions_button")
+                        ) {
+                            Icon(Icons.Default.Directions, contentDescription = "Open directions in Google Maps")
+                        }
+                        FilledTonalIconButton(
+                            onClick = {
                                 permLauncher.launch(
                                     arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
                                 )
@@ -267,98 +278,136 @@ fun NavigationScreen(
         }
 
         if (activeTab == 0 && activeTrail != null) {
-            // Turn-by-turn banner + Interactive Topographic Trail Map
+            // Map Engine Switcher (Google Maps vs Offline Topo Route)
+            item {
+                Row(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = !useGoogleMaps,
+                        onClick = { useGoogleMaps = false },
+                        leadingIcon = { Icon(Icons.Default.Terrain, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text("Topo Route") },
+                        modifier = Modifier.testTag("map_mode_topo")
+                    )
+                    FilterChip(
+                        selected = useGoogleMaps,
+                        onClick = { useGoogleMaps = true },
+                        leadingIcon = { Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text("Google Maps") },
+                        modifier = Modifier.testTag("map_mode_google")
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+
+            // Turn-by-turn banner + Interactive Map (Google Maps or Topographic Trail Map)
             item {
                 Box(
                     modifier = Modifier
                         .padding(horizontal = 20.dp)
                         .fillMaxWidth()
-                        .height(316.dp)
+                        .height(332.dp)
                         .clip(RoundedCornerShape(24.dp))
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
                 ) {
-                    InteractiveTrailMapCanvas(
-                        spec = mapSpec,
-                        progress = progressFraction,
-                        isTracking = isTracking,
-                        modifier = Modifier.fillMaxSize()
-                    )
-
-                    // Top floating turn-by-turn pill
-                    Surface(
-                        color = ForestGreenDeep.copy(alpha = 0.94f),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(12.dp)
-                            .fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(LimeAccent),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.TurnRight, contentDescription = null, tint = ForestGreenDeep, modifier = Modifier.size(20.dp))
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                val nextIdx = ((progressFraction * (checkpoints.size - 1)).toInt() + 1).coerceAtMost(checkpoints.lastIndex)
-                                val nextCp = checkpoints[nextIdx]
-                                Text(
-                                    text = "Next: ${nextCp.label}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                val trailCountry = StaticCatalogs.countryForState(activeTrail.state)
-                                Text(
-                                    text = "${StaticCatalogs.flagForCountry(trailCountry)} ${activeTrail.name} • ${StaticCatalogs.formatCoordinates(currentLat, currentLng)}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                                    color = LimeAccent,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-
-                    // Legend pill at bottom left
-                    Surface(
-                        color = Color.White.copy(alpha = 0.92f),
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            LegendDot(ForestGreen, "Start")
-                            LegendDot(InfoTeal, "Water")
-                            LegendDot(WarningAmber, "Rest")
-                            LegendDot(SafetyRed, "Peak")
-                        }
-                    }
-
-                    // Scale bar pill at bottom right
-                    Surface(
-                        color = Color.Black.copy(alpha = 0.62f),
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp)
-                    ) {
-                        Text(
-                            text = "${mapSpec.scaleLabel} • ${mapSpec.contourIntervalM}m",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    if (useGoogleMaps) {
+                        GoogleMapsTrailView(
+                            trail = activeTrail,
+                            mapSpec = mapSpec,
+                            progressFraction = progressFraction,
+                            hasLocationPermission = hasLocationPermission,
+                            onSwitchToTopo = { useGoogleMaps = false },
+                            modifier = Modifier.fillMaxSize()
                         )
+                    } else {
+                        InteractiveTrailMapCanvas(
+                            spec = mapSpec,
+                            progress = progressFraction,
+                            isTracking = isTracking,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    if (!useGoogleMaps) {
+                        // Top floating turn-by-turn pill
+                        Surface(
+                            color = ForestGreenDeep.copy(alpha = 0.94f),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(12.dp)
+                                .fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(LimeAccent),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.TurnRight, contentDescription = null, tint = ForestGreenDeep, modifier = Modifier.size(20.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    val nextIdx = ((progressFraction * (checkpoints.size - 1)).toInt() + 1).coerceAtMost(checkpoints.lastIndex)
+                                    val nextCp = checkpoints[nextIdx]
+                                    Text(
+                                        text = "Next: ${nextCp.label}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val trailCountry = StaticCatalogs.countryForState(activeTrail.state)
+                                    Text(
+                                        text = "${StaticCatalogs.flagForCountry(trailCountry)} ${activeTrail.name} • ${StaticCatalogs.formatCoordinates(currentLat, currentLng)}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                        color = LimeAccent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        // Legend pill at bottom left
+                        Surface(
+                            color = Color.White.copy(alpha = 0.92f),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                LegendDot(ForestGreen, "Start")
+                                LegendDot(InfoTeal, "Water")
+                                LegendDot(WarningAmber, "Rest")
+                                LegendDot(SafetyRed, "Peak")
+                            }
+                        }
+
+                        // Scale bar pill at bottom right
+                        Surface(
+                            color = Color.Black.copy(alpha = 0.62f),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp)
+                        ) {
+                            Text(
+                                text = "${mapSpec.scaleLabel} • ${mapSpec.contourIntervalM}m",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(14.dp))
