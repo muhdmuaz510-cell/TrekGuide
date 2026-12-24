@@ -596,7 +596,7 @@
   function renderAuth() {
     return `<div class="auth-wrap">
       <div class="auth-hero">
-        ${scenicSvg("kinabalu", "bg-art")}
+        ${trailArtHtml("kinabalu", "Mount Kinabalu at sunrise", "bg-art")}
         <div class="auth-hero-inner">
           <div class="brand-row">${logoMark()}<div><div class="font-display" style="font-size:26px;font-weight:800">TrekGuide</div><div class="small" style="color:#B7D879">TrekGuide LLP • Southeast Asia</div></div></div>
         </div>
@@ -691,7 +691,7 @@
       </div>
 
       <section class="card hero">
-        ${scenicSvg("broga", "hero-bg")}
+        ${trailArtHtml("broga", "Bukit Broga hills", "hero-bg")}
         <div class="hero-content"><span class="badge" style="background:#B7D879;color:#0E3323">MALAYSIA ECO-TOURISM TECH</span></div>
         <div class="hero-content stack" style="gap:10px">
           <h2 style="font-size:clamp(26px,3.6vw,38px);line-height:1.1">Your Next Adventure Awaits!</h2>
@@ -748,15 +748,23 @@
     </div>`;
   }
 
+  function trailArtHtml(theme, alt = "Trail scenery", cls = "") {
+    const src = (D.TRAIL_PHOTOS && D.TRAIL_PHOTOS[theme]) || "";
+    if (!src) return scenicSvg(theme, cls);
+    const imgCls = cls ? `${cls} trail-photo` : "trail-photo";
+    const scrimCls = cls ? `${cls} trail-scrim` : "trail-scrim";
+    return `${scenicSvg(theme, cls)}<img class="${imgCls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async" onerror="this.remove()" /><div class="${scrimCls}"></div>`;
+  }
+
   function trailCardHtml(t) {
     const c = countryFor(t.state);
     const locTxt = c === t.state ? `${flagFor(c)} ${t.loc}, ${c}` : `${flagFor(c)} ${t.loc}, ${t.state}`;
     return `<div class="card trail-card" data-open-trail="${t.id}">
       <div class="trail-art">
-        ${scenicSvg(t.theme)}
-        <div class="top-left"><span class="badge ${t.diff.toLowerCase()}">${esc(t.diff)}</span>${t.offline ? `<span class="badge" style="background:rgba(0,0,0,0.6);color:#B7D879">Offline</span>` : ""}</div>
+        ${trailArtHtml(t.theme, t.name)}
+        <div class="top-left"><span class="badge ${t.diff.toLowerCase()}">${esc(t.diff)}</span>${t.offline ? `<span class="badge" style="background:rgba(0,0,0,0.62);color:#B7D879">Offline</span>` : ""}</div>
         <div class="top-right"><button class="icon-round" data-fav-trail="${t.id}" title="Favourite">${t.fav ? "♥" : "♡"}</button></div>
-        <div class="bottom-left"><strong class="font-display" style="font-size:18px">${esc(t.name)}</strong><div class="xs" style="opacity:.9">${esc(locTxt)}</div></div>
+        <div class="bottom-left"><strong class="font-display" style="font-size:18px;text-shadow:0 1px 4px rgba(0,0,0,0.45)">${esc(t.name)}</strong><div class="xs" style="opacity:.95;text-shadow:0 1px 3px rgba(0,0,0,0.45)">${esc(locTxt)}</div></div>
       </div>
       <div class="stack" style="padding:14px;gap:6px">
         <div class="muted small" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(t.desc)}</div>
@@ -1357,7 +1365,7 @@
       const tc = countryFor(t.state);
       const tloc = tc === t.state ? `${flagFor(tc)} ${t.loc}, ${tc}` : `${flagFor(tc)} ${t.loc}, ${t.state}`;
       openModal(`<div class="stack" style="gap:12px">
-        <div class="trail-art" style="border-radius:16px">${scenicSvg(t.theme)}<div class="bottom-left"><h2 style="font-size:22px">${esc(t.name)}</h2><div class="xs">${esc(tloc)} • ${fmtCoords(t.lat, t.lng)}</div></div></div>
+        <div class="trail-art" style="border-radius:16px;height:196px">${trailArtHtml(t.theme, t.name)}<div class="bottom-left"><h2 style="font-size:22px;text-shadow:0 1px 4px rgba(0,0,0,0.5)">${esc(t.name)}</h2><div class="xs" style="text-shadow:0 1px 3px rgba(0,0,0,0.5)">${esc(tloc)} • ${fmtCoords(t.lat, t.lng)}</div></div></div>
         <div class="row wrap"><span class="badge ${t.diff.toLowerCase()}">${esc(t.diff)}</span><span class="badge gold">★ ${t.rating}</span><span class="small">${t.km} km • ${fmtMins(t.mins)} • ${t.elev}m</span></div>
         <p class="small" style="margin:0">${esc(t.desc)}</p>
         <div class="small"><strong>Equipment:</strong> ${esc(t.equip.join(", "))}</div>

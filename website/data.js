@@ -150,5 +150,29 @@ window.TG_DATA = {
     langbiang: { terrain: "grassland", scale: "0 — 700 m", interval: 100, peaks: [[0.72,0.28,5,0.085],[0.36,0.38,4,0.08]], river: [[0.10,0.78],[0.32,0.74],[0.56,0.82],[0.86,0.80]], cps: [[0.14,0.86,"Da Lat Gate","start"],[0.28,0.64,"Pine Meadow","rest"],[0.44,0.48,"Radar Fork","cp"],[0.58,0.38,"Cloud Saddle","water"],[0.72,0.28,"2167m Peak","summit"],[0.86,0.62,"Valley View","exit"]] },
     mount_pulag: { terrain: "highland", scale: "0 — 1.2 km", interval: 150, peaks: [[0.74,0.26,6,0.09],[0.38,0.50,4,0.085]], cps: [[0.10,0.82,"Ranger Stn","start"],[0.26,0.66,"Mossy Forest","cp"],[0.42,0.52,"Camp 1","water"],[0.56,0.40,"Camp 2","rest"],[0.66,0.32,"Grass Ridge","cp"],[0.74,0.26,"2928m Peak","summit"]] },
     mount_apo: { terrain: "volcanic", scale: "0 — 2.0 km", interval: 200, peaks: [[0.72,0.26,7,0.08,true],[0.42,0.56,4,0.08]], water: [[0.38,0.44],[0.48,0.40],[0.52,0.48],[0.42,0.50]], cps: [[0.10,0.88,"Kidapawan","start"],[0.24,0.74,"Marble River","water"],[0.44,0.48,"Lake Venado","rest"],[0.58,0.38,"Sulfur Rocks","cp"],[0.72,0.26,"2954m Crater","summit"],[0.90,0.58,"Bansalan","exit"]] }
+  },
+  TRAIL_PHOTOS: {
+    kinabalu: "images/mount_kinabalu.jpg",
+    broga: "images/bukit_broga.jpg",
+    gasing: "images/bukit_gasing.jpg",
+    datuk: "images/gunung_datuk.jpg",
+    mossy: "images/cameron_mossy.jpg",
+    tabur: "images/bukit_tabur.jpg",
+    frim: "images/frim_kepong.jpg",
+    angsi: "images/gunung_angsi.jpg",
+    penang: "images/penang_hill.jpg",
+    ledang: "images/gunung_ledang.jpg",
+    rinjani: "images/mount_rinjani.jpg",
+    bromo: "images/mount_bromo.jpg",
+    ijen: "images/kawah_ijen.jpg",
+    inthanon: "images/doi_inthanon.jpg",
+    kradueng: "images/phu_kradueng.jpg",
+    krabi: "images/khao_ngon_nak.jpg",
+    bukit_timah: "images/bukit_timah.jpg",
+    macritchie: "images/macritchie_treetop.jpg",
+    fansipan: "images/fansipan.jpg",
+    langbiang: "images/langbiang.jpg",
+    pulag: "images/mount_pulag.jpg",
+    apo: "images/mount_apo.jpg"
   }
 };

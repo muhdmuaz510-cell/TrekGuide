@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,11 +12,41 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.ui.theme.ForestGreen
 import com.example.ui.theme.ForestGreenDeep
 import com.example.ui.theme.LimeAccent
 import com.example.ui.theme.NatureGreen
+
+/** Maps each trail artwork theme to its bundled real mountain or hill photograph. */
+private fun trailPhotoRes(theme: String): Int? = when (theme) {
+    "kinabalu" -> R.drawable.trail_mount_kinabalu
+    "broga" -> R.drawable.trail_bukit_broga
+    "gasing" -> R.drawable.trail_bukit_gasing
+    "datuk" -> R.drawable.trail_gunung_datuk
+    "mossy" -> R.drawable.trail_cameron_mossy
+    "tabur" -> R.drawable.trail_bukit_tabur
+    "frim" -> R.drawable.trail_frim_kepong
+    "angsi" -> R.drawable.trail_gunung_angsi
+    "penang" -> R.drawable.trail_penang_hill
+    "ledang" -> R.drawable.trail_gunung_ledang
+    "rinjani" -> R.drawable.trail_mount_rinjani
+    "bromo" -> R.drawable.trail_mount_bromo
+    "ijen" -> R.drawable.trail_kawah_ijen
+    "inthanon" -> R.drawable.trail_doi_inthanon
+    "kradueng" -> R.drawable.trail_phu_kradueng
+    "krabi" -> R.drawable.trail_khao_ngon_nak
+    "bukit_timah" -> R.drawable.trail_bukit_timah
+    "macritchie" -> R.drawable.trail_macritchie_treetop
+    "fansipan" -> R.drawable.trail_fansipan
+    "langbiang" -> R.drawable.trail_langbiang
+    "pulag" -> R.drawable.trail_mount_pulag
+    "apo" -> R.drawable.trail_mount_apo
+    else -> null
+}
 
 /**
  * Procedural atmospheric Malaysian mountain & rainforest artwork crafted with layered Canvas shapes.
@@ -52,6 +83,34 @@ fun ScenicTrailArtwork(
         "pulag" -> listOf(Color(0xFF27264D), Color(0xFF6E5773), Color(0xFFF2C6A0), Color(0xFF2A3B47), Color(0xFF131F26))
         "apo" -> listOf(Color(0xFF2D2B24), Color(0xFF6C6348), Color(0xFFD5C47C), Color(0xFF2D3F2A), Color(0xFF152115))
         else -> listOf(Color(0xFF174B35), Color(0xFF4F8B5B), Color(0xFFB7D879), Color(0xFF1C4E37), Color(0xFF0D281D))
+    }
+
+    val photoRes = trailPhotoRes(theme)
+    if (photoRes != null) {
+        Box(modifier = modifier) {
+            Image(
+                painter = painterResource(id = photoRes),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            if (showBottomScrim) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.22f),
+                                    Color.Black.copy(alpha = 0.08f),
+                                    Color.Black.copy(alpha = 0.72f)
+                                )
+                            )
+                        )
+                )
+            }
+        }
+        return
     }
 
     Box(modifier = modifier) {
