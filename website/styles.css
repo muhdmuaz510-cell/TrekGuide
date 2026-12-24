@@ -301,6 +301,25 @@ body.dark .notice.warn { color: #FFDAD6; }
   display: grid; place-items: center; color: #fff; font-weight: 700;
   font-family: "Outfit", sans-serif; object-fit: cover;
 }
+.avatar-photo {
+  position: relative; width: 56px; height: 56px; overflow: hidden;
+  border: 2px solid var(--border);
+}
+.avatar-photo img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: center top; display: block;
+}
+.guide-contact {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 11px; border-radius: 11px; background: var(--surface-alt);
+  border: 1px solid var(--border); font-size: 12.5px;
+}
+.guide-phone-link {
+  color: var(--forest); font-weight: 700; text-decoration: none;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.guide-phone-link:hover { text-decoration: underline; }
+body.dark .guide-phone-link { color: var(--lime); }
 .sos-orb {
   width: 112px; height: 112px; border-radius: 999px; margin: 0 auto;
   border: 3px solid rgba(255,255,255,0.75);

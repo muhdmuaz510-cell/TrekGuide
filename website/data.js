@@ -174,5 +174,23 @@ window.TG_DATA = {
     langbiang: "images/langbiang.jpg",
     pulag: "images/mount_pulag.jpg",
     apo: "images/mount_apo.jpg"
+  },
+  GUIDE_PHOTOS: {
+    g_fitri: "images/guides/g_fitri.jpg",
+    g_hafiz: "images/guides/g_hafiz.jpg",
+    g_aisyah: "images/guides/g_aisyah.jpg",
+    g_weiming: "images/guides/g_weiming.jpg",
+    g_kavitha: "images/guides/g_kavitha.jpg",
+    g_daniel: "images/guides/g_daniel.jpg",
+    g_rizky: "images/guides/g_rizky.jpg",
+    g_putri: "images/guides/g_putri.jpg",
+    g_hendra: "images/guides/g_hendra.jpg",
+    g_somchai: "images/guides/g_somchai.jpg",
+    g_nattaporn: "images/guides/g_nattaporn.jpg",
+    g_rachel: "images/guides/g_rachel.jpg",
+    g_minh: "images/guides/g_minh.jpg",
+    g_linh: "images/guides/g_linh.jpg",
+    g_marco: "images/guides/g_marco.jpg",
+    g_elena: "images/guides/g_elena.jpg"
   }
 };

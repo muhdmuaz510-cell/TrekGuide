@@ -1190,11 +1190,14 @@
         <div class="grid g-auto">${list.map((g) => {
           const gc = countryFor(g.loc);
           const locTxt = gc === g.loc ? `${flagFor(gc)} ${g.loc}` : `${flagFor(gc)} ${g.loc}, ${gc}`;
+          const photo = (D.GUIDE_PHOTOS && D.GUIDE_PHOTOS[g.id]) || "";
+          const telHref = `tel:${String(g.phone || "").replace(/[^+\d]/g, "")}`;
           return `<div class="card stack">
-          <div class="between"><div class="row"><div class="avatar" style="background:${g.color}">${esc(g.initials)}</div><div><strong>${esc(g.name)}</strong><div class="xs" style="color:var(--nature)">${esc(g.cert)}</div><div class="xs muted">${esc(locTxt)} • ${g.exp} yrs</div></div></div><button class="btn ghost sm" data-fav-guide="${g.id}">${g.fav ? "♥" : "♡"}</button></div>
+          <div class="between"><div class="row"><div class="avatar avatar-photo" style="background:${g.color}">${esc(g.initials)}${photo ? `<img src="${esc(photo)}" alt="${esc(g.name)}" loading="lazy" decoding="async" onerror="this.remove()" />` : ""}</div><div><strong>${esc(g.name)}</strong><div class="xs" style="color:var(--nature)">${esc(g.cert)}</div><div class="xs muted">${esc(locTxt)} • ${g.exp} yrs</div></div></div><button class="btn ghost sm" data-fav-guide="${g.id}">${g.fav ? "♥" : "♡"}</button></div>
           <p class="small muted" style="margin:0">${esc(g.bio)}</p>
           <div class="between"><span class="badge gold">★ ${g.rating} (${g.reviews})</span><strong class="font-display" style="font-size:18px;color:var(--forest)">RM${g.price}/hiker</strong></div>
           <div class="xs muted">${esc(g.spec)} • ${esc(g.langs)}</div>
+          <div class="guide-contact"><a class="guide-phone-link" href="${esc(telHref)}">📞 <span>${esc(g.phone)}</span></a><a class="btn outline sm" style="min-height:30px;padding:4px 10px;font-size:12px" href="${esc(telHref)}">Call</a></div>
           <button class="btn sm full" data-book-guide="${g.id}">Request Booking</button>
         </div>`;
         }).join("")}</div>
@@ -1569,8 +1572,10 @@
     }));
     document.querySelectorAll("[data-book-guide]").forEach((b) => b.addEventListener("click", () => {
       const g = state.guides.find((x) => x.id === b.dataset.bookGuide); if (!g) return;
+      const photo = (D.GUIDE_PHOTOS && D.GUIDE_PHOTOS[g.id]) || "";
+      const telHref = `tel:${String(g.phone || "").replace(/[^+\d]/g, "")}`;
       openModal(`<form id="bk-form" class="stack">
-        <h3>Book ${esc(g.name)} (Demo)</h3>
+        <div class="row"><div class="avatar avatar-photo" style="background:${g.color}">${esc(g.initials)}${photo ? `<img src="${esc(photo)}" alt="${esc(g.name)}" onerror="this.remove()" />` : ""}</div><div><h3 style="margin:0">Book ${esc(g.name)}</h3><div class="xs muted">📞 <a class="guide-phone-link" href="${esc(telHref)}">${esc(g.phone)}</a> • ${esc(g.email)}</div></div></div>
         <div><label class="label">Trail</label><select class="select" name="trail">${state.trails.map((t) => `<option>${esc(t.name)}</option>`).join("")}</select></div>
         <div class="grid g-2"><div><label class="label">Date</label><input class="input" type="date" name="date" required /></div><div><label class="label">Participants</label><input class="input" type="number" name="people" min="1" max="12" value="2" /></div></div>
         <div class="small muted">Rate: RM${g.price}/hiker</div>

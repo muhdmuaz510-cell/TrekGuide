@@ -1,12 +1,16 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -16,9 +20,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.BookingEntity
 import com.example.data.GuideEntity
 import com.example.data.StaticCatalogs
@@ -26,6 +37,53 @@ import com.example.data.TrailEntity
 import com.example.ui.components.*
 import com.example.ui.theme.*
 import java.util.concurrent.TimeUnit
+
+private fun guidePhotoRes(guideId: String): Int? = when (guideId) {
+    "g_fitri" -> R.drawable.guide_g_fitri
+    "g_hafiz" -> R.drawable.guide_g_hafiz
+    "g_aisyah" -> R.drawable.guide_g_aisyah
+    "g_weiming" -> R.drawable.guide_g_weiming
+    "g_kavitha" -> R.drawable.guide_g_kavitha
+    "g_daniel" -> R.drawable.guide_g_daniel
+    "g_rizky" -> R.drawable.guide_g_rizky
+    "g_putri" -> R.drawable.guide_g_putri
+    "g_hendra" -> R.drawable.guide_g_hendra
+    "g_somchai" -> R.drawable.guide_g_somchai
+    "g_nattaporn" -> R.drawable.guide_g_nattaporn
+    "g_rachel" -> R.drawable.guide_g_rachel
+    "g_minh" -> R.drawable.guide_g_minh
+    "g_linh" -> R.drawable.guide_g_linh
+    "g_marco" -> R.drawable.guide_g_marco
+    "g_elena" -> R.drawable.guide_g_elena
+    else -> null
+}
+
+@Composable
+private fun GuidePortrait(guide: GuideEntity, sizeDp: Dp = 56.dp) {
+    val photoRes = guidePhotoRes(guide.id)
+    if (photoRes != null) {
+        val previewPainter = if (LocalInspectionMode.current) painterResource(photoRes) else null
+        Box(
+            modifier = Modifier
+                .size(sizeDp)
+                .clip(CircleShape)
+                .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+        ) {
+            AvatarCircle(initials = guide.initials, bgColor = guideToneColor(guide.avatarTone), sizeDp = sizeDp.value.toInt())
+            AsyncImage(
+                model = photoRes,
+                contentDescription = "${guide.name} portrait",
+                placeholder = previewPainter,
+                error = previewPainter,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    } else {
+        AvatarCircle(initials = guide.initials, bgColor = guideToneColor(guide.avatarTone), sizeDp = sizeDp.value.toInt())
+    }
+}
 
 @Composable
 fun GuidesScreen(
@@ -38,6 +96,7 @@ fun GuidesScreen(
     onUpdateBookingStatus: (BookingEntity, String) -> Unit
 ) {
     BackHandler(onBack = onBack)
+    val context = LocalContext.current
 
     var tabIndex by remember { mutableIntStateOf(0) } // 0 = Browse Guides, 1 = My Bookings
     var query by remember { mutableStateOf("") }
@@ -166,7 +225,7 @@ fun GuidesScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                AvatarCircle(initials = guide.initials, bgColor = guideToneColor(guide.avatarTone), sizeDp = 54)
+                                GuidePortrait(guide = guide, sizeDp = 56.dp)
                                 Column(modifier = Modifier.weight(1f)) {
                                     val gc = StaticCatalogs.countryForState(guide.location)
                                     val locDisplay = if (gc == guide.location) "${StaticCatalogs.flagForCountry(gc)} ${guide.location}" else "${StaticCatalogs.flagForCountry(gc)} ${guide.location}, $gc"
@@ -199,7 +258,47 @@ fun GuidesScreen(
                                 )
                             }
                             Text("Specialty: ${guide.specialization} • ${guide.languages}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Contact: ${guide.phone} • ${guide.email}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Phone,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            guide.phone,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            val tel = guide.phone.filter { it.isDigit() || it == '+' }
+                                            runCatching {
+                                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")))
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("call_guide_${guide.id}")
+                                    ) {
+                                        Text("Call")
+                                    }
+                                }
+                            }
+                            Text(guide.email, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Button(
                                 onClick = { bookingGuide = guide },
                                 shape = RoundedCornerShape(12.dp),
@@ -284,7 +383,15 @@ fun GuidesScreen(
 
         AlertDialog(
             onDismissRequest = { bookingGuide = null },
-            title = { Text("Book ${guide.name}") },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GuidePortrait(guide = guide, sizeDp = 48.dp)
+                    Column {
+                        Text("Book ${guide.name}", style = MaterialTheme.typography.titleMedium)
+                        Text(guide.phone, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("RM${guide.pricePerDayRm}/hiker • Sample listing", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
