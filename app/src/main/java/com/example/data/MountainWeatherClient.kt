@@ -52,12 +52,20 @@ object MountainWeatherClient {
         MountainPeakPreset("kinabalu", "Mount Kinabalu", "Kinabalu", "Malaysia", "🇲🇾", 4095, 6.0297, 116.5449),
         MountainPeakPreset("cameron", "Cameron Highlands", "Cameron", "Malaysia", "🇲🇾", 1920, 4.5256, 101.3812),
         MountainPeakPreset("broga", "Bukit Broga", "Broga", "Malaysia", "🇲🇾", 400, 2.9395, 101.9012),
+        MountainPeakPreset("datuk", "Gunung Datuk", "G. Datuk", "Malaysia", "🇲🇾", 884, 2.5539, 102.1818),
+        MountainPeakPreset("ledang", "Gunung Ledang", "G. Ledang", "Malaysia", "🇲🇾", 1276, 2.3728, 102.6083),
+        MountainPeakPreset("penang_hill", "Penang Hill", "Penang Hill", "Malaysia", "🇲🇾", 735, 5.4244, 100.2689),
         MountainPeakPreset("rinjani", "Mount Rinjani", "Rinjani", "Indonesia", "🇮🇩", 3726, -8.4113, 116.4573),
         MountainPeakPreset("bromo", "Mount Bromo", "Bromo", "Indonesia", "🇮🇩", 2329, -7.9425, 112.9530),
+        MountainPeakPreset("ijen", "Kawah Ijen", "Ijen", "Indonesia", "🇮🇩", 2386, -8.0583, 114.2422),
         MountainPeakPreset("inthanon", "Doi Inthanon", "Inthanon", "Thailand", "🇹🇭", 2565, 18.5877, 98.4867),
+        MountainPeakPreset("kradueng", "Phu Kradueng", "Kradueng", "Thailand", "🇹🇭", 1316, 16.8758, 101.7915),
+        MountainPeakPreset("krabi_dragon", "Dragon Crest Krabi", "Dragon Crest", "Thailand", "🇹🇭", 565, 8.0869, 98.7580),
         MountainPeakPreset("bukit_timah", "Bukit Timah", "Bk Timah", "Singapore", "🇸🇬", 163, 1.3547, 103.7764),
         MountainPeakPreset("fansipan", "Fansipan", "Fansipan", "Vietnam", "🇻🇳", 3143, 22.3033, 103.7750),
-        MountainPeakPreset("pulag", "Mount Pulag", "Pulag", "Philippines", "🇵🇭", 2922, 16.5979, 120.8993)
+        MountainPeakPreset("langbiang", "Langbiang Peak", "Langbiang", "Vietnam", "🇻🇳", 2167, 12.0445, 108.4368),
+        MountainPeakPreset("pulag", "Mount Pulag", "Pulag", "Philippines", "🇵🇭", 2922, 16.5979, 120.8993),
+        MountainPeakPreset("apo", "Mount Apo", "Mt. Apo", "Philippines", "🇵🇭", 2954, 6.9875, 125.2711)
     )
 
     suspend fun fetchForecast(peak: MountainPeakPreset): Result<MountainWeatherData> = withContext(Dispatchers.IO) {

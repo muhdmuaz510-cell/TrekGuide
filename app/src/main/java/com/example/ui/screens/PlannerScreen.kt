@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -14,7 +13,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -22,12 +20,14 @@ import androidx.compose.ui.unit.dp
 import com.example.data.AiTrailRecommendation
 import com.example.data.SavedPlanEntity
 import com.example.data.StaticCatalogs
+import com.example.ui.PlannerAiUiState
 import com.example.ui.components.*
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
 @Composable
 fun PlannerScreen(
+    plannerUiState: PlannerAiUiState,
     recommendations: List<AiTrailRecommendation>,
     savedPlans: List<SavedPlanEntity>,
     onBack: () -> Unit,
@@ -46,6 +46,8 @@ fun PlannerScreen(
     var preferredDistance by remember { mutableFloatStateOf(5f) }
     var objective by remember { mutableStateOf("Sunrise Views") }
 
+    val isLoading = plannerUiState is PlannerAiUiState.Loading
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -53,7 +55,7 @@ fun PlannerScreen(
     ) {
         SubScreenTopBar(
             title = "AI Trek Planner",
-            subtitle = "Personalized route builder",
+            subtitle = "Live Gemini route recommendations",
             onBack = onBack
         )
 
@@ -63,9 +65,25 @@ fun PlannerScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                SimulationNoticeBanner(
-                    text = "Transparent Rule-Based Engine: Matches your fitness, time, distance, and location locally—no external LLM API used."
-                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = NatureGreenContainer.copy(alpha = 0.7f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ForestGreen.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = ForestGreen, modifier = Modifier.size(18.dp))
+                        Text(
+                            "Powered by live Gemini AI. Ranks all 22 Southeast Asian trails with personalized gear lists and safety notes.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ForestGreenDeep
+                        )
+                    }
+                }
             }
 
             // Preferences Card
@@ -126,12 +144,23 @@ fun PlannerScreen(
                                         preferredState, preferredDistance.roundToInt(), objective
                                     )
                                 },
+                                enabled = !isLoading,
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1.3f).height(50.dp).testTag("planner_generate_button")
                             ) {
-                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Generate")
+                                if (isLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Planning...")
+                                } else {
+                                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Plan with AI")
+                                }
                             }
                             OutlinedButton(
                                 onClick = {
@@ -140,7 +169,7 @@ fun PlannerScreen(
                                         preferredState, preferredDistance.roundToInt(), objective
                                     )
                                 },
-                                enabled = recommendations.isNotEmpty(),
+                                enabled = recommendations.isNotEmpty() && !isLoading,
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1f).height(50.dp).testTag("planner_save_button")
                             ) {
@@ -153,9 +182,39 @@ fun PlannerScreen(
                 }
             }
 
+            if (plannerUiState is PlannerAiUiState.Error) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = SafetyRedContainer,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, SafetyRed.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = SafetyRed)
+                                Text("AI Planner Unavailable", style = MaterialTheme.typography.titleSmall, color = SafetyRed)
+                            }
+                            Text(plannerUiState.message, style = MaterialTheme.typography.bodySmall, color = CharcoalText)
+                            Button(
+                                onClick = {
+                                    onGenerate(
+                                        fitness, experience, difficulty, availableHours.roundToInt(),
+                                        preferredState, preferredDistance.roundToInt(), objective
+                                    )
+                                },
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Retry")
+                            }
+                        }
+                    }
+                }
+            }
+
             if (recommendations.isNotEmpty()) {
                 item {
-                    Text("Top Recommended Trails", style = MaterialTheme.typography.titleLarge)
+                    Text("Gemini Recommended Trails", style = MaterialTheme.typography.titleLarge)
                 }
                 items(recommendations, key = { it.trail.id }) { rec ->
                     Surface(
@@ -165,7 +224,7 @@ fun PlannerScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column {
-                            Box(modifier = Modifier.fillMaxWidth().height(120.dp)) {
+                            Box(modifier = Modifier.fillMaxWidth().height(124.dp)) {
                                 ScenicTrailArtwork(theme = rec.trail.artworkTheme, modifier = Modifier.fillMaxSize())
                                 Surface(
                                     color = LimeAccent,
@@ -173,21 +232,26 @@ fun PlannerScreen(
                                     modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
                                 ) {
                                     Text(
-                                        "${rec.matchScore}% Match",
+                                        "${rec.matchScore}% AI Match",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = ForestGreenDeep,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
                                 Column(modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+                                    val c = StaticCatalogs.countryForState(rec.trail.state)
                                     Text(rec.trail.name, style = MaterialTheme.typography.titleLarge, color = Color.White)
-                                    Text("${rec.trail.difficulty} • ${rec.trail.distanceKm} km • ${formatMinutes(rec.trail.durationMinutes)}", style = MaterialTheme.typography.bodySmall, color = LimeAccent)
+                                    Text(
+                                        "${StaticCatalogs.flagForCountry(c)} ${rec.trail.difficulty} • ${rec.trail.distanceKm} km • ${formatMinutes(rec.trail.durationMinutes)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = LimeAccent
+                                    )
                                 }
                             }
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(rec.reason, style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    "Gear: ${rec.equipment.take(4).joinToString(", ")}",
+                                    "Gear: ${rec.equipment.joinToString(", ")}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

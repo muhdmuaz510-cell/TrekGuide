@@ -379,6 +379,102 @@ object StaticCatalogs {
             facts = "Cloud droplets condense directly onto leaves—harvesting water even on days without rainfall.",
             ecoImportance = "Natural sponge protecting lowland water catchments and buffering highland soil against erosion.",
             artTheme = "mossy"
+        ),
+        NatureEntry(
+            id = "nat_tongkat_ali",
+            name = "Tongkat Ali",
+            scientificName = "Eurycoma longifolia",
+            category = "Plants",
+            habitat = "Shaded lowland dipterocarp understories across Peninsular Malaysia, Sabah, and Sarawak.",
+            description = "Slender forest shrub bearing pinnate leaflets and small dark-crimson berry clusters along curving branches.",
+            facts = "Listed as a protected wild medicinal plant in several forest reserves due to slow root regeneration.",
+            ecoImportance = "Key understory species supporting native forest pollinators and fruit-eating songbirds.",
+            artTheme = "angsi",
+            country = "Malaysia"
+        ),
+        NatureEntry(
+            id = "nat_ijen_fire",
+            name = "Kawah Ijen Blue Fire",
+            scientificName = "Combusting Volcanic Sulfur Gas",
+            category = "Landmarks",
+            habitat = "East Java volcanic crater rim beside turquoise acidic lake (2,386m).",
+            description = "Surreal electric-blue flames igniting where superheated sulfuric gases meet night oxygen above 360°C.",
+            facts = "Visible only before dawn; pairs with the world's largest highly acidic crater lake.",
+            ecoImportance = "Protected geological wonder requiring masks and strict safe-distance guidelines for trekkers.",
+            artTheme = "ijen",
+            country = "Indonesia"
+        ),
+        NatureEntry(
+            id = "nat_segara_anak",
+            name = "Segara Anak Caldera Lake",
+            scientificName = "Volcanic Crater Basin",
+            category = "Landmarks",
+            habitat = "Mount Rinjani caldera floor, Lombok (2,008m elevation).",
+            description = "Deep turquoise crescent lake cradling the active smoking cone of Gunung Barujari.",
+            facts = "Named 'Child of the Sea' because its vibrant blue color mirrors the Lombok Strait below.",
+            ecoImportance = "High-altitude watershed supporting surrounding montane forests and hot spring habitats.",
+            artTheme = "rinjani",
+            country = "Indonesia"
+        ),
+        NatureEntry(
+            id = "nat_golden_shower",
+            name = "Ratchaphruek (Golden Shower)",
+            scientificName = "Cassia fistula",
+            category = "Plants",
+            habitat = "Deciduous hill margins and trailhead valleys across northern and southern Thailand.",
+            description = "Thailand's national flower, draping branches in glowing cascading clusters of yellow blossoms.",
+            facts = "Blooms peak during hot dry spring months (March–May), lining foothills in golden canopies.",
+            ecoImportance = "Resilient native shade tree feeding butterflies, carpenter bees, and sunbirds.",
+            artTheme = "krabi",
+            country = "Thailand"
+        ),
+        NatureEntry(
+            id = "nat_tembusu",
+            name = "Tembusu Tree",
+            scientificName = "Cyrtophyllum fragrans",
+            category = "Plants",
+            habitat = "MacRitchie Reservoir trails and heritage lowland forest fringes in Singapore.",
+            description = "Monumental evergreen with deeply fissured dark bark and wide sweeping branches ideal for shade.",
+            facts = "Iconic specimens can live well over 150 years and release fragrant cream blossoms at dusk.",
+            ecoImportance = "Hosts epiphytic ferns, orchids, hornets, and roosting birds along urban nature corridors.",
+            artTheme = "macritchie",
+            country = "Singapore"
+        ),
+        NatureEntry(
+            id = "nat_fansipan_terraces",
+            name = "Hoang Lien Cloud Sea",
+            scientificName = "Orographic Mountain Cloud Layer",
+            category = "Landmarks",
+            habitat = "Fansipan summit ridge above 2,800m, Lao Cai Province, northern Vietnam.",
+            description = "Rolling ocean of silver mist surging between jagged granite spires and dwarf bamboo slopes.",
+            facts = "Most dramatic between November and March when cool dry air meets humid valley drafts.",
+            ecoImportance = "Feeds vital cloud-drip moisture to Vietnam's richest sub-alpine rhododendron ecosystem.",
+            artTheme = "fansipan",
+            country = "Vietnam"
+        ),
+        NatureEntry(
+            id = "nat_lake_venado",
+            name = "Lake Venado",
+            scientificName = "Sub-Alpine Tectonic Basin",
+            category = "Landmarks",
+            habitat = "Mount Apo trail saddle, Mindanao (2,194m elevation).",
+            description = "Mirror-still highland crater lake framed by mossy forests and towering peaks of Mount Apo.",
+            facts = "Its name means 'Deer Lake' in Spanish, inspired by the basin's distinctive deer-like shape.",
+            ecoImportance = "High-elevation freshwater refuge crucial for endemic Philippine mountain birds and frogs.",
+            artTheme = "apo",
+            country = "Philippines"
+        ),
+        NatureEntry(
+            id = "nat_titan_arum",
+            name = "Titan Arum (Bunga Bangkai)",
+            scientificName = "Amorphophallus titanum",
+            category = "Plants",
+            habitat = "Steep limestone and volcanic rainforest slopes of Sumatra, Indonesia.",
+            description = "Towering rare inflorescence reaching over 2.5 metres tall with a pleated maroon spathe.",
+            facts = "Blooms unpredictably every few years for only 24–48 hours while warming up to diffuse scent.",
+            ecoImportance = "Endangered conservation icon highlighting the fragility of Indonesian primary rainforests.",
+            artTheme = "bromo",
+            country = "Indonesia"
         )
     )
 

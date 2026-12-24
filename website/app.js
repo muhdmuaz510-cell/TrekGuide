@@ -171,6 +171,9 @@
         } else {
           saved.guides = JSON.parse(JSON.stringify(D.GUIDES));
         }
+        if (!saved.trailChecklists || typeof saved.trailChecklists !== "object") {
+          saved.trailChecklists = {};
+        }
         // Clear legacy auto-login sessions so the website opens on the Sign In screen
         if (!saved.explicitAuth && saved.currentUserId === "u_demo") {
           saved.currentUserId = null;
@@ -181,7 +184,9 @@
         return saved;
       }
     } catch (_) {}
-    return seedState();
+    const fresh = seedState();
+    fresh.trailChecklists = {};
+    return fresh;
   })();
 
   const save = () => {
@@ -197,11 +202,15 @@
   let navCountry = "All Countries";
   let navTrailId = "bukit_broga";
   let navTimer = null;
+  let navWatchId = null;
   let navRunning = false;
   let navPaused = false;
   let navSec = 0;
   let navKm = 0;
   let liveCoords = null;
+  let liveAccuracy = null;
+  let liveTrack = [];
+  let hasRealGpsFix = false;
   let exploreFilter = { q: "", country: "All Countries", diff: "All", dist: "Any", fav: false };
   let guideFilter = { tab: "list", q: "", country: "All Countries", loc: "All", maxPrice: 400 };
   let arState = { cat: "All", country: "All Countries", img: null, scanning: false, match: null, seed: 0 };
@@ -888,6 +897,100 @@
     return { svg, nextLabel: spec.cps[nextIdx][2], summary: spec.cps.map((c) => c[2]).join(" → ") };
   }
 
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    const R = 6371;
+    const toRad = (d) => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function waHrefForGuide(g, trailHint) {
+    const digits = String(g.phone || "").replace(/[^\d]/g, "");
+    const part = trailHint ? ` about ${trailHint}` : "";
+    const msg = encodeURIComponent(`Hi ${g.name}, I found you on TrekGuide and would like to ask about guided hikes${part}.`);
+    return `https://wa.me/${digits}?text=${msg}`;
+  }
+
+  function getTrailChecklistItems(t) {
+    const base = Array.isArray(t.equip) ? t.equip : [];
+    const extras = ["2L Water & electrolytes", "First-aid kit & whistle", "Offline map saved", "Trash bag (Leave No Trace)"];
+    const seen = new Set();
+    return [...base, ...extras].filter((item) => {
+      const k = String(item).trim().toLowerCase();
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+
+  function buildElevationChartSvg(t, prog) {
+    const mapSpec = (D.TRAIL_MAPS && D.TRAIL_MAPS[t.id]) || null;
+    const cps = mapSpec && Array.isArray(mapSpec.cps) && mapSpec.cps.length >= 2
+      ? mapSpec.cps
+      : [[0.1,0.8,"Start","start"],[0.35,0.6,"CP1","water"],[0.6,0.4,"Rest","rest"],[0.85,0.2,"Summit","summit"]];
+    const peak = Math.max(100, Number(t.elev) || 400);
+    const base = Math.max(20, Math.round(peak * 0.24));
+    const span = Math.max(40, peak - base);
+    const summitIdx = Math.max(1, cps.findIndex((c) => c[3] === "summit") >= 0 ? cps.findIndex((c) => c[3] === "summit") : cps.length - 1);
+    const samples = cps.map((cp, i) => {
+      const f = i / (cps.length - 1);
+      let el = base;
+      if (i === summitIdx) el = peak;
+      else if (i < summitIdx) {
+        const cl = i / Math.max(1, summitIdx);
+        el = Math.round(base + span * (cl * cl * 0.28 + cl * 0.72 + Math.sin(cl * Math.PI * 2.5) * 0.05));
+      } else {
+        const ds = (i - summitIdx) / Math.max(1, cps.length - 1 - summitIdx);
+        el = Math.round(peak - span * ds * (cp[3] === "exit" ? 0.85 : 0.45));
+      }
+      el = Math.max(base, Math.min(peak, el));
+      return { f, el, label: cp[2], kind: cp[3] };
+    });
+    const minEl = Math.min(...samples.map((s) => s.el));
+    const maxEl = Math.max(...samples.map((s) => s.el));
+    const gain = Math.max(0, maxEl - minEl);
+    const W = 420, H = 128, px = 18, py = 18;
+    const cw = W - px * 2, ch = H - py * 2;
+    const pts = samples.map((s) => [
+      px + s.f * cw,
+      py + ch * (1 - (s.el - minEl) / Math.max(10, maxEl - minEl))
+    ]);
+    let lineD = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    for (let i = 1; i < pts.length; i++) {
+      const cx = ((pts[i - 1][0] + pts[i][0]) / 2).toFixed(1);
+      lineD += ` C ${cx} ${pts[i - 1][1].toFixed(1)}, ${cx} ${pts[i][1].toFixed(1)}, ${pts[i][0].toFixed(1)} ${pts[i][1].toFixed(1)}`;
+    }
+    const areaD = `${lineD} L ${pts[pts.length - 1][0].toFixed(1)} ${(H - py).toFixed(1)} L ${pts[0][0].toFixed(1)} ${(H - py).toFixed(1)} Z`;
+    const dotColor = (k) => (k === "summit" ? "#D93B30" : k === "water" ? "#2176AE" : k === "rest" ? "#C98520" : k === "start" ? "#174B35" : "#3D8A55");
+    let marker = "";
+    if (typeof prog === "number" && !Number.isNaN(prog)) {
+      const pf = Math.max(0, Math.min(1, prog));
+      const sc = pf * (pts.length - 1);
+      const idx = Math.min(pts.length - 2, Math.floor(sc));
+      const lt = sc - idx;
+      const hx = pts[idx][0] + (pts[idx + 1][0] - pts[idx][0]) * lt;
+      const hy = pts[idx][1] + (pts[idx + 1][1] - pts[idx][1]) * lt;
+      marker = `<line x1="${hx.toFixed(1)}" y1="${py}" x2="${hx.toFixed(1)}" y2="${H - py}" stroke="#1F66FF" stroke-dasharray="4 4" stroke-width="1.5" opacity="0.65"/><circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="6" fill="#1F66FF" stroke="#fff" stroke-width="2"/>`;
+    }
+    const gid = `eg_${t.id.replace(/[^a-z0-9]/gi, "")}`;
+    return `<div class="elev-card">
+      <div class="between" style="margin-bottom:6px"><strong class="small">Elevation Profile</strong><span class="badge easy">+${gain}m gain</span></div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:126px;display:block">
+        <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#174B35" stop-opacity="0.38"/><stop offset="100%" stop-color="#B7D879" stop-opacity="0.04"/></linearGradient></defs>
+        <line x1="${px}" y1="${py}" x2="${W - px}" y2="${py}" stroke="currentColor" opacity="0.12" stroke-dasharray="4 4"/>
+        <line x1="${px}" y1="${H / 2}" x2="${W - px}" y2="${H / 2}" stroke="currentColor" opacity="0.12" stroke-dasharray="4 4"/>
+        <line x1="${px}" y1="${H - py}" x2="${W - px}" y2="${H - py}" stroke="currentColor" opacity="0.18"/>
+        <path d="${areaD}" fill="url(#${gid})"/>
+        <path d="${lineD}" fill="none" stroke="#174B35" stroke-width="3" stroke-linecap="round"/>
+        ${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.2" fill="${dotColor(samples[i].kind)}" stroke="#fff" stroke-width="1.6"><title>${esc(samples[i].label)}: ${samples[i].el}m</title></circle>`).join("")}
+        ${marker}
+      </svg>
+      <div class="between xs mono muted"><span>Start: ${minEl}m</span><span style="color:var(--danger);font-weight:700">Peak: ${maxEl}m</span><span>Dist: ${t.km} km</span></div>
+    </div>`;
+  }
+
   function viewNavigation() {
     const countryTrails = navCountry === "All Countries" ? state.trails : state.trails.filter((x) => countryFor(x.state) === navCountry);
     const t = countryTrails.find((x) => x.id === navTrailId) || state.trails.find((x) => x.id === navTrailId) || countryTrails[0] || state.trails[0];
@@ -896,6 +999,13 @@
     const spd = navSec > 0 ? (navKm / (navSec / 3600)).toFixed(1) : "0.0";
     const elev = Math.round(t.elev * (0.25 + 0.75 * prog));
     const coord = liveCoords ? fmtCoords(liveCoords.lat, liveCoords.lng) : fmtCoords(t.lat + prog * 0.01, t.lng + prog * 0.008);
+    const gpsLabel = hasRealGpsFix
+      ? `Live GPS (±${Math.round(liveAccuracy || 0)}m • ${liveTrack.length} pts)`
+      : navRunning
+      ? "Preview Mode (Waiting for outdoor GPS fix)"
+      : liveCoords
+      ? `GPS Ready (±${Math.round(liveAccuracy || 0)}m)`
+      : "Trailhead Preview • Tap Request GPS";
     const mapArt = buildTrailMapSvg(t, prog);
 
     return `<div class="stack" style="gap:16px">
@@ -909,6 +1019,7 @@
         <div class="between wrap">
           <select class="select" id="nav-trail" style="max-width:340px" ${navRunning ? "disabled" : ""}>${countryTrails.map((x) => { const xc = countryFor(x.state); return `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${flagFor(xc)} ${esc(x.name)}</option>`; }).join("")}</select>
           <div class="row wrap">
+            <span class="gps-badge ${hasRealGpsFix ? "live" : ""}" id="nav-gps-badge">${esc(gpsLabel)}</span>
             <a class="btn outline sm" style="text-decoration:none" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(t.lat + "," + t.lng)}" target="_blank" rel="noopener noreferrer">🧭 Directions ↗</a>
             <button class="btn outline sm" data-nav="prayer">☪ Qibla & Prayer (Free)</button>
             <button class="btn outline sm" id="req-gps">◎ Request Browser GPS</button>
@@ -935,7 +1046,7 @@
             ></iframe>
           ` : `
             ${mapArt.svg}
-            <div class="map-banner"><div class="badge lime">↗</div><div><strong class="small">${flagFor(tc)} ${esc(t.name)} • Next: ${esc(mapArt.nextLabel)}</strong><div class="xs mono" style="color:#B7D879">${coord} ${liveCoords ? "(Live GPS)" : "(Trailhead GPS)"}</div></div></div>
+            <div class="map-banner"><div class="badge lime">↗</div><div><strong class="small">${flagFor(tc)} ${esc(t.name)} • Next: ${esc(mapArt.nextLabel)}</strong><div class="xs mono" style="color:#B7D879">${coord} ${hasRealGpsFix ? "(Live GPS)" : "(Trailhead GPS)"}</div></div></div>
           `}
         </div>
         ${navMapMode === "google" ? `
@@ -950,6 +1061,7 @@
           <div class="stat-tile"><div class="stat-val" id="nav-stat-elev">${elev}m</div><div class="stat-lbl">Elevation</div></div>
           <div class="stat-tile"><div class="stat-val" id="nav-stat-spd">${spd} km/h</div><div class="stat-lbl">Avg Speed</div></div>
         </div>
+        ${buildElevationChartSvg(t, prog)}
         <div class="row wrap">
           ${!navRunning ? `<button class="btn" id="nav-start">▶ Start Hiking Session</button>` : `<button class="btn outline" id="nav-pause">${navPaused ? "▶ Resume" : "⏸ Pause"}</button><button class="btn danger" id="nav-stop">■ Finish & Save Summary</button>`}
         </div>
@@ -1138,7 +1250,7 @@
     );
     const m = arState.match;
     return `<div class="stack" style="gap:16px">
-      <div class="notice"><span>ℹ</span><span><strong>Simulated AR Recognition:</strong> Matches uploaded photos locally against curated <strong>Malaysia & Southeast Asian</strong> flora, fauna, and landmarks.</span></div>
+      <div class="notice"><span>ℹ</span><span><strong>Web Field Guide Mode:</strong> Matches locally against <strong>${D.AR_CATALOG.length} Southeast Asian</strong> flora, fauna, and landmarks (live Gemini camera AI runs in the TrekGuide Android app).</span></div>
       <div class="ar-box">
         ${arState.img ? `<img src="${arState.img}" alt="Uploaded nature photo" />` : scenicSvg(m ? m.theme : "mossy")}
         <div class="ar-frame">${arState.scanning ? `<div class="scan-line"></div>` : ""}</div>
@@ -1171,7 +1283,7 @@
 
   function viewPlanner() {
     return `<div class="stack" style="gap:16px">
-      <div class="notice"><span>ℹ</span><span><strong>Rule-Based Engine:</strong> Transparent local scoring across Malaysia & ASEAN trail metadata—no live AI API required.</span></div>
+      <div class="notice"><span>ℹ</span><span><strong>Smart Web Planner:</strong> Transparent local scoring across all 22 Southeast Asian trails (live Gemini AI trek planning runs in the TrekGuide Android app).</span></div>
       <form id="ai-form" class="card grid g-3">
         <div><label class="label">Fitness Level</label><select class="select" name="fit"><option>Beginner</option><option selected>Intermediate</option><option>Advanced</option></select></div>
         <div><label class="label">Experience</label><select class="select" name="exp"><option>First-time hiker</option><option selected>Occasional hiker</option><option>Regular hiker</option><option>Experienced climber</option></select></div>
@@ -1221,12 +1333,19 @@
           const locTxt = gc === g.loc ? `${flagFor(gc)} ${g.loc}` : `${flagFor(gc)} ${g.loc}, ${gc}`;
           const photo = (D.GUIDE_PHOTOS && D.GUIDE_PHOTOS[g.id]) || "";
           const telHref = `tel:${String(g.phone || "").replace(/[^+\d]/g, "")}`;
+          const waHref = waHrefForGuide(g);
           return `<div class="card stack">
           <div class="between"><div class="row"><div class="avatar avatar-photo" style="background:${g.color}">${esc(g.initials)}${photo ? `<img src="${esc(photo)}" alt="${esc(g.name)}" loading="lazy" decoding="async" onerror="this.remove()" />` : ""}</div><div><strong>${esc(g.name)}</strong><div class="xs" style="color:var(--nature)">${esc(g.cert)}</div><div class="xs muted">${esc(locTxt)} • ${g.exp} yrs</div></div></div><button class="btn ghost sm" data-fav-guide="${g.id}">${g.fav ? "♥" : "♡"}</button></div>
           <p class="small muted" style="margin:0">${esc(g.bio)}</p>
           <div class="between"><span class="badge gold">★ ${g.rating} (${g.reviews})</span><strong class="font-display" style="font-size:18px;color:var(--forest)">RM${g.price}/hiker</strong></div>
           <div class="xs muted">${esc(g.spec)} • ${esc(g.langs)}</div>
-          <div class="guide-contact"><a class="guide-phone-link" href="${esc(telHref)}">📞 <span>${esc(g.phone)}</span></a><a class="btn outline sm" style="min-height:30px;padding:4px 10px;font-size:12px" href="${esc(telHref)}">Call</a></div>
+          <div class="guide-contact wrap">
+            <a class="guide-phone-link" href="${esc(telHref)}">📞 <span>${esc(g.phone)}</span></a>
+            <div class="row" style="gap:6px">
+              <a class="btn outline sm" style="min-height:30px;padding:4px 10px;font-size:12px" href="${esc(telHref)}">Call</a>
+              <a class="wa-btn" href="${esc(waHref)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            </div>
+          </div>
           <button class="btn sm full" data-book-guide="${g.id}">Request Booking</button>
         </div>`;
         }).join("")}</div>
@@ -1396,18 +1515,43 @@
       if (!t) return;
       const tc = countryFor(t.state);
       const tloc = tc === t.state ? `${flagFor(tc)} ${t.loc}, ${tc}` : `${flagFor(tc)} ${t.loc}, ${t.state}`;
-      openModal(`<div class="stack" style="gap:12px">
-        <div class="trail-art" style="border-radius:16px;height:196px">${trailArtHtml(t.theme, t.name)}<div class="bottom-left"><h2 style="font-size:22px;text-shadow:0 1px 4px rgba(0,0,0,0.5)">${esc(t.name)}</h2><div class="xs" style="text-shadow:0 1px 3px rgba(0,0,0,0.5)">${esc(tloc)} • ${fmtCoords(t.lat, t.lng)}</div></div></div>
-        <div class="row wrap"><span class="badge ${t.diff.toLowerCase()}">${esc(t.diff)}</span><span class="badge gold">★ ${t.rating}</span><span class="small">${t.km} km • ${fmtMins(t.mins)} • ${t.elev}m</span></div>
-        <p class="small" style="margin:0">${esc(t.desc)}</p>
-        <div class="small"><strong>Equipment:</strong> ${esc(t.equip.join(", "))}</div>
-        <div class="small"><strong>Permits:</strong> ${esc(t.permit)}</div>
-        <div class="small"><strong>Safety:</strong> ${esc(t.safety)}</div>
-        <div class="small"><strong>Best Season:</strong> ${esc(t.best)}</div>
-        <div class="row wrap"><button class="btn" id="m-nav">Navigate Here</button><a class="btn outline" style="text-decoration:none" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(t.lat + "," + t.lng)}" target="_blank" rel="noopener noreferrer">Google Maps ↗</a><button class="btn outline" id="m-close">Close</button></div>
-      </div>`);
-      document.getElementById("m-close").onclick = closeModal;
-      document.getElementById("m-nav").onclick = () => { navTrailId = t.id; page = "navigation"; navTab = "map"; closeModal(); render(); };
+      const renderTrailModal = () => {
+        const items = getTrailChecklistItems(t);
+        state.trailChecklists = state.trailChecklists || {};
+        const checked = Array.isArray(state.trailChecklists[t.id]) ? state.trailChecklists[t.id] : [];
+        const packed = items.filter((it) => checked.includes(it)).length;
+        const pct = items.length ? Math.round((packed / items.length) * 100) : 0;
+        openModal(`<div class="stack" style="gap:12px">
+          <div class="trail-art" style="border-radius:16px;height:186px">${trailArtHtml(t.theme, t.name)}<div class="bottom-left"><h2 style="font-size:22px;text-shadow:0 1px 4px rgba(0,0,0,0.5)">${esc(t.name)}</h2><div class="xs" style="text-shadow:0 1px 3px rgba(0,0,0,0.5)">${esc(tloc)} • ${fmtCoords(t.lat, t.lng)}</div></div></div>
+          <div class="row wrap"><span class="badge ${t.diff.toLowerCase()}">${esc(t.diff)}</span><span class="badge gold">★ ${t.rating}</span><span class="small">${t.km} km • ${fmtMins(t.mins)} • ${t.elev}m</span></div>
+          ${buildElevationChartSvg(t, null)}
+          <p class="small" style="margin:0">${esc(t.desc)}</p>
+          <div class="checklist-card stack" style="gap:8px">
+            <div class="between"><strong class="small">🎒 Packing Checklist</strong><span class="xs mono muted">${packed} / ${items.length} packed</span></div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+            <div class="stack" style="gap:6px">
+              ${items.map((it) => {
+                const isOn = checked.includes(it);
+                return `<label class="check-item ${isOn ? "checked" : ""}"><input type="checkbox" data-tchk="${esc(it)}" ${isOn ? "checked" : ""} /><span>${esc(it)}</span></label>`;
+              }).join("")}
+            </div>
+          </div>
+          <div class="small"><strong>Permits:</strong> ${esc(t.permit)}</div>
+          <div class="small"><strong>Safety:</strong> ${esc(t.safety)}</div>
+          <div class="small"><strong>Best Season:</strong> ${esc(t.best)}</div>
+          <div class="row wrap"><button class="btn" id="m-nav">Navigate Here</button><a class="btn outline" style="text-decoration:none" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(t.lat + "," + t.lng)}" target="_blank" rel="noopener noreferrer">Google Maps ↗</a><button class="btn outline" id="m-close">Close</button></div>
+        </div>`);
+        document.getElementById("m-close").onclick = closeModal;
+        document.getElementById("m-nav").onclick = () => { navTrailId = t.id; page = "navigation"; navTab = "map"; closeModal(); render(); };
+        document.querySelectorAll("[data-tchk]").forEach((cb) => cb.addEventListener("change", () => {
+          const item = cb.dataset.tchk;
+          const cur = Array.isArray(state.trailChecklists[t.id]) ? state.trailChecklists[t.id] : [];
+          state.trailChecklists[t.id] = cb.checked ? [...new Set([...cur, item])] : cur.filter((x) => x !== item);
+          save();
+          renderTrailModal();
+        }));
+      };
+      renderTrailModal();
     }));
 
     // Explore bindings
@@ -1438,19 +1582,66 @@
     }));
     document.getElementById("nav-trail")?.addEventListener("change", (e) => { navTrailId = e.target.value; navKm = 0; navSec = 0; render(); });
     document.getElementById("req-gps")?.addEventListener("click", () => {
-      if (!navigator.geolocation) return toast("Browser GPS not supported; using demo coords.");
+      if (!navigator.geolocation) return toast("Browser GPS not supported; using preview coordinates.");
       navigator.geolocation.getCurrentPosition(
-        (pos) => { liveCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude }; toast("Browser GPS locked!"); render(); },
-        () => toast("GPS permission denied; using simulated coords.")
+        (pos) => {
+          liveCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          liveAccuracy = pos.coords.accuracy;
+          hasRealGpsFix = true;
+          toast(`Browser GPS locked (±${Math.round(pos.coords.accuracy || 0)}m)!`);
+          render();
+        },
+        () => toast("GPS permission denied; using preview coordinates.")
       );
     });
+    const stopGpsWatch = () => {
+      if (navWatchId !== null && navigator.geolocation) {
+        try { navigator.geolocation.clearWatch(navWatchId); } catch (_) {}
+        navWatchId = null;
+      }
+    };
     document.getElementById("nav-start")?.addEventListener("click", () => {
-      navRunning = true; navPaused = false;
+      navRunning = true; navPaused = false; navSec = 0; navKm = 0;
+      liveTrack = []; hasRealGpsFix = false;
       clearInterval(navTimer);
+      stopGpsWatch();
+
+      if (navigator.geolocation) {
+        navWatchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            if (!navRunning || navPaused) return;
+            const pt = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            const prev = liveTrack[liveTrack.length - 1];
+            liveCoords = pt;
+            liveAccuracy = pos.coords.accuracy;
+            hasRealGpsFix = true;
+            if (prev) {
+              const d = haversineKm(prev.lat, prev.lng, pt.lat, pt.lng);
+              if (d >= 0.003 && d <= 0.5) {
+                navKm += d;
+                liveTrack.push(pt);
+              }
+            } else {
+              liveTrack.push(pt);
+            }
+            const badge = document.getElementById("nav-gps-badge");
+            if (badge) {
+              badge.textContent = `Live GPS (±${Math.round(pos.coords.accuracy || 0)}m • ${liveTrack.length} pts)`;
+              badge.classList.add("live");
+            }
+          },
+          () => {},
+          { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+        );
+      }
+
       navTimer = setInterval(() => {
         if (!navRunning || navPaused) return;
         const tr = state.trails.find((x) => x.id === navTrailId) || state.trails[0];
-        navSec += 1; navKm = Math.min(tr.km, navKm + 0.015);
+        navSec += 1;
+        if (!hasRealGpsFix) {
+          navKm = Math.min(tr.km, navKm + 0.012);
+        }
         if (page === "navigation" && navTab === "map") {
           if (navMapMode === "google") {
             const p = Math.min(1, navKm / Math.max(0.5, tr.km));
@@ -1471,7 +1662,7 @@
     });
     document.getElementById("nav-pause")?.addEventListener("click", () => { navPaused = !navPaused; render(); });
     document.getElementById("nav-stop")?.addEventListener("click", () => {
-      clearInterval(navTimer); navRunning = false; navPaused = false;
+      clearInterval(navTimer); stopGpsWatch(); navRunning = false; navPaused = false;
       const tr = state.trails.find((x) => x.id === navTrailId) || state.trails[0];
       const km = Math.max(0.4, +navKm.toFixed(2));
       const sec = Math.max(60, navSec);
@@ -1479,7 +1670,7 @@
       const cpSummary = ((D.TRAIL_MAPS && D.TRAIL_MAPS[tr.id]) ? D.TRAIL_MAPS[tr.id].cps.map((c) => c[2]).join(" → ") : "Start → Water Point → Rest Stop → Summit");
       state.sessions.unshift({ id: "s_" + Date.now(), trailId: tr.id, trailName: tr.name, date: Date.now(), km, sec, elev: gain, spd: +(km / (sec / 3600)).toFixed(1), diff: tr.diff, cp: cpSummary });
       const u = user(); u.ecoPoints += Math.round(km * 25 + 60);
-      navKm = 0; navSec = 0; save(); toast(`Hike saved! ${tr.name} added to history.`); render();
+      navKm = 0; navSec = 0; liveTrack = []; hasRealGpsFix = false; save(); toast(`Hike saved! ${tr.name} added to history.`); render();
     });
     document.querySelectorAll("[data-offline]").forEach((b) => b.addEventListener("click", () => {
       const tr = state.trails.find((x) => x.id === b.dataset.offline);
@@ -1619,12 +1810,13 @@
       const g = state.guides.find((x) => x.id === b.dataset.bookGuide); if (!g) return;
       const photo = (D.GUIDE_PHOTOS && D.GUIDE_PHOTOS[g.id]) || "";
       const telHref = `tel:${String(g.phone || "").replace(/[^+\d]/g, "")}`;
+      const waHref = waHrefForGuide(g);
       openModal(`<form id="bk-form" class="stack">
         <div class="row"><div class="avatar avatar-photo" style="background:${g.color}">${esc(g.initials)}${photo ? `<img src="${esc(photo)}" alt="${esc(g.name)}" onerror="this.remove()" />` : ""}</div><div><h3 style="margin:0">Book ${esc(g.name)}</h3><div class="xs muted">📞 <a class="guide-phone-link" href="${esc(telHref)}">${esc(g.phone)}</a> • ${esc(g.email)}</div></div></div>
         <div><label class="label">Trail</label><select class="select" name="trail">${state.trails.map((t) => `<option>${esc(t.name)}</option>`).join("")}</select></div>
         <div class="grid g-2"><div><label class="label">Date</label><input class="input" type="date" name="date" required /></div><div><label class="label">Participants</label><input class="input" type="number" name="people" min="1" max="12" value="2" /></div></div>
         <div class="small muted">Rate: RM${g.price}/hiker</div>
-        <div class="row"><button class="btn" type="submit">Send Request</button><button class="btn outline" type="button" id="bk-x">Cancel</button></div>
+        <div class="row wrap"><button class="btn" type="submit">Send Request</button><a class="wa-btn" href="${esc(waHref)}" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a><button class="btn outline" type="button" id="bk-x">Cancel</button></div>
       </form>`);
       document.getElementById("bk-x").onclick = closeModal;
       document.getElementById("bk-form").onsubmit = (e) => {

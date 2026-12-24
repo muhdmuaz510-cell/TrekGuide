@@ -21,6 +21,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
+import com.example.data.configureAppCheck
 import com.example.ui.AuthUiState
 import com.example.ui.TrekGuideViewModel
 import com.example.ui.components.TrekGuideEmblem
@@ -45,6 +46,7 @@ private val mainTabs = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
         setContent {
             val vm: TrekGuideViewModel = viewModel()
@@ -129,6 +131,9 @@ private fun TrekGuideMainShell(
     val leaderboard by vm.leaderboard.collectAsStateWithLifecycle()
     val savedPlans by vm.savedPlans.collectAsStateWithLifecycle()
     val aiResults by vm.aiResults.collectAsStateWithLifecycle()
+    val arUiState by vm.arUiState.collectAsStateWithLifecycle()
+    val plannerUiState by vm.plannerUiState.collectAsStateWithLifecycle()
+    val trailChecklists by vm.trailChecklists.collectAsStateWithLifecycle()
     val notifications by vm.notifications.collectAsStateWithLifecycle()
     val unreadCount by vm.unreadNotificationCount.collectAsStateWithLifecycle()
     val subHistory by vm.subscriptionHistory.collectAsStateWithLifecycle()
@@ -238,6 +243,8 @@ private fun TrekGuideMainShell(
                         val trail = trails.firstOrNull { it.id == id }
                         TrailDetailScreen(
                             trail = trail,
+                            checkedItems = trailChecklists[id].orEmpty(),
+                            onToggleChecklistItem = vm::toggleTrailChecklistItem,
                             onBack = { navController.popBackStack() },
                             onToggleFavorite = vm::toggleTrailFavorite,
                             onToggleOffline = vm::toggleTrailOffline,
@@ -309,13 +316,17 @@ private fun TrekGuideMainShell(
 
                     composable("ar_explorer") {
                         ArExplorerScreen(
-                            onBack = { navController.popBackStack() },
-                            onSimulateMatch = { cat, seed -> vm.repo.simulateArMatch(cat, seed) }
+                            arUiState = arUiState,
+                            onIdentifyBitmap = vm::identifyNatureBitmap,
+                            onIdentifyUri = vm::identifyNatureUri,
+                            onClearResult = vm::clearArResult,
+                            onBack = { navController.popBackStack() }
                         )
                     }
 
                     composable("planner") {
                         PlannerScreen(
+                            plannerUiState = plannerUiState,
                             recommendations = aiResults,
                             savedPlans = savedPlans,
                             onBack = { navController.popBackStack() },

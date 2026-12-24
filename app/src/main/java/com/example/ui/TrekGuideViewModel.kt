@@ -1,12 +1,35 @@
 package com.example.ui
 
 import android.app.Application
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed interface ArIdUiState {
+    data object Idle : ArIdUiState
+    data object Loading : ArIdUiState
+    data class Success(val result: NatureIdResult) : ArIdUiState
+    data class Error(val message: String) : ArIdUiState
+}
+
+sealed interface PlannerAiUiState {
+    data object Idle : PlannerAiUiState
+    data object Loading : PlannerAiUiState
+    data class Success(val items: List<AiTrailRecommendation>) : PlannerAiUiState
+    data class Error(val message: String) : PlannerAiUiState
+}
 
 data class HikeStats(
     val totalHikes: Int = 0,
@@ -44,6 +67,17 @@ class TrekGuideViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+
+    private val checklistPrefs = application.getSharedPreferences("trekguide_trail_checklists", Context.MODE_PRIVATE)
+
+    private val _arUiState = MutableStateFlow<ArIdUiState>(ArIdUiState.Idle)
+    val arUiState: StateFlow<ArIdUiState> = _arUiState.asStateFlow()
+
+    private val _plannerUiState = MutableStateFlow<PlannerAiUiState>(PlannerAiUiState.Idle)
+    val plannerUiState: StateFlow<PlannerAiUiState> = _plannerUiState.asStateFlow()
+
+    private val _trailChecklists = MutableStateFlow<Map<String, Set<String>>>(loadAllTrailChecklists())
+    val trailChecklists: StateFlow<Map<String, Set<String>>> = _trailChecklists.asStateFlow()
 
     private val _aiResults = MutableStateFlow<List<AiTrailRecommendation>>(emptyList())
     val aiResults: StateFlow<List<AiTrailRecommendation>> = _aiResults.asStateFlow()
@@ -366,6 +400,81 @@ class TrekGuideViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private fun loadAllTrailChecklists(): Map<String, Set<String>> {
+        val result = mutableMapOf<String, Set<String>>()
+        checklistPrefs.all.forEach { (key, value) ->
+            if (value is Set<*>) {
+                result[key] = value.mapNotNull { it as? String }.toSet()
+            }
+        }
+        return result
+    }
+
+    fun toggleTrailChecklistItem(trailId: String, item: String) {
+        val current = _trailChecklists.value[trailId].orEmpty()
+        val updated = if (item in current) current - item else current + item
+        _trailChecklists.update { it + (trailId to updated) }
+        checklistPrefs.edit().putStringSet(trailId, updated).apply()
+    }
+
+    fun clearArResult() {
+        _arUiState.value = ArIdUiState.Idle
+    }
+
+    fun identifyNatureBitmap(bitmap: Bitmap) {
+        _arUiState.value = ArIdUiState.Loading
+        viewModelScope.launch {
+            try {
+                val res = TrekGuideAiClient.identifyNatureSubject(bitmap)
+                _arUiState.value = ArIdUiState.Success(res)
+            } catch (e: TimeoutCancellationException) {
+                Log.e("TrekGuideVM", "Gemini flora ID timed out", e)
+                _arUiState.value = ArIdUiState.Error("Identification timed out. Please check your connection and retry.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("TrekGuideVM", "Gemini flora ID failed", e)
+                _arUiState.value = ArIdUiState.Error(e.localizedMessage ?: "Unable to analyze this image right now.")
+            }
+        }
+    }
+
+    fun identifyNatureUri(uri: Uri) {
+        _arUiState.value = ArIdUiState.Loading
+        viewModelScope.launch {
+            try {
+                val bitmap = withContext(Dispatchers.IO) {
+                    decodeScaledBitmap(getApplication(), uri, 1024)
+                } ?: throw IllegalStateException("Could not read image from gallery.")
+                val res = TrekGuideAiClient.identifyNatureSubject(bitmap)
+                _arUiState.value = ArIdUiState.Success(res)
+            } catch (e: TimeoutCancellationException) {
+                Log.e("TrekGuideVM", "Gemini gallery ID timed out", e)
+                _arUiState.value = ArIdUiState.Error("Identification timed out. Please check your connection and retry.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("TrekGuideVM", "Gemini gallery ID failed", e)
+                _arUiState.value = ArIdUiState.Error(e.localizedMessage ?: "Unable to analyze the selected photo.")
+            }
+        }
+    }
+
+    private fun decodeScaledBitmap(context: Context, uri: Uri, maxEdge: Int): Bitmap? {
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, boundsOpts)
+        }
+        var sample = 1
+        while (boundsOpts.outWidth / sample > maxEdge * 2 || boundsOpts.outHeight / sample > maxEdge * 2) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, opts)
+        }
+    }
+
     fun generateAiPlan(
         fitnessLevel: String,
         experience: String,
@@ -375,11 +484,52 @@ class TrekGuideViewModel(application: Application) : AndroidViewModel(applicatio
         preferredDistanceKm: Int,
         objective: String
     ) {
+        val catalog = trails.value
+        if (catalog.isEmpty()) {
+            _plannerUiState.value = PlannerAiUiState.Error("Trail catalog is still loading. Please try again.")
+            return
+        }
+        _plannerUiState.value = PlannerAiUiState.Loading
         viewModelScope.launch {
-            _aiResults.value = repo.generateRecommendations(
-                fitnessLevel, experience, preferredDifficulty, availableHours,
-                preferredState, preferredDistanceKm, objective
-            )
+            try {
+                val drafts = TrekGuideAiClient.planTreks(
+                    trails = catalog,
+                    fitnessLevel = fitnessLevel,
+                    experience = experience,
+                    preferredDifficulty = preferredDifficulty,
+                    availableHours = availableHours,
+                    preferredState = preferredState,
+                    preferredDistanceKm = preferredDistanceKm,
+                    objective = objective
+                )
+                val byId = catalog.associateBy { it.id }
+                val recs = drafts.mapNotNull { draft ->
+                    val trail = byId[draft.trailId] ?: return@mapNotNull null
+                    val gear = if (draft.gearTips.isNotEmpty()) draft.gearTips
+                    else trail.equipmentCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                    AiTrailRecommendation(
+                        trail = trail,
+                        matchScore = draft.matchScore,
+                        reason = draft.reason,
+                        equipment = gear,
+                        safetyAdvice = draft.safetyAdvice
+                    )
+                }
+                if (recs.isEmpty()) {
+                    _plannerUiState.value = PlannerAiUiState.Error("No matching trails were returned. Please try again.")
+                } else {
+                    _aiResults.value = recs
+                    _plannerUiState.value = PlannerAiUiState.Success(recs)
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e("TrekGuideVM", "Gemini trek planner timed out", e)
+                _plannerUiState.value = PlannerAiUiState.Error("Trek planning timed out. Please check your connection and try again.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("TrekGuideVM", "Gemini trek planner failed", e)
+                _plannerUiState.value = PlannerAiUiState.Error(e.localizedMessage ?: "Gemini could not generate a trek plan right now.")
+            }
         }
     }
 

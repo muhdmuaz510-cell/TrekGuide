@@ -38,16 +38,18 @@ import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.example.data.NatureEntry
 import com.example.data.StaticCatalogs
+import com.example.ui.ArIdUiState
 import com.example.ui.components.ScenicTrailArtwork
-import com.example.ui.components.SimulationNoticeBanner
 import com.example.ui.components.SubScreenTopBar
 import com.example.ui.theme.*
-import kotlinx.coroutines.delay
 
 @Composable
 fun ArExplorerScreen(
-    onBack: () -> Unit,
-    onSimulateMatch: (category: String, seed: Int) -> NatureEntry
+    arUiState: ArIdUiState,
+    onIdentifyBitmap: (Bitmap) -> Unit,
+    onIdentifyUri: (Uri) -> Unit,
+    onClearResult: () -> Unit,
+    onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
@@ -56,9 +58,9 @@ fun ArExplorerScreen(
     var selectedCountry by remember { mutableStateOf("All Countries") }
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var pickedUri by remember { mutableStateOf<Uri?>(null) }
-    var isScanning by remember { mutableStateOf(false) }
-    var scanCount by remember { mutableIntStateOf(0) }
-    var identified by remember { mutableStateOf<NatureEntry?>(null) }
+    var selectedCatalogEntry by remember { mutableStateOf<NatureEntry?>(null) }
+
+    val isScanning = arUiState is ArIdUiState.Loading
 
     val cameraLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicturePreview()
@@ -66,8 +68,8 @@ fun ArExplorerScreen(
         if (bmp != null) {
             capturedBitmap = bmp
             pickedUri = null
-            scanCount += 1
-            isScanning = true
+            selectedCatalogEntry = null
+            onIdentifyBitmap(bmp)
         }
     }
 
@@ -83,16 +85,8 @@ fun ArExplorerScreen(
         if (uri != null) {
             pickedUri = uri
             capturedBitmap = null
-            scanCount += 1
-            isScanning = true
-        }
-    }
-
-    LaunchedEffect(isScanning, scanCount) {
-        if (isScanning) {
-            delay(1500L)
-            identified = onSimulateMatch(selectedCategory, scanCount)
-            isScanning = false
+            selectedCatalogEntry = null
+            onIdentifyUri(uri)
         }
     }
 
@@ -120,8 +114,8 @@ fun ArExplorerScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         SubScreenTopBar(
-            title = "AR Explorer",
-            subtitle = "Nature discovery overlay",
+            title = "AI Nature Explorer",
+            subtitle = "Live Gemini flora, wildlife & landmark ID",
             onBack = onBack
         )
 
@@ -131,9 +125,25 @@ fun ArExplorerScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                SimulationNoticeBanner(
-                    text = "SIMULATED AR RECOGNITION: Scans match locally curated Malaysia & Southeast Asian flora, fauna, and landmarks—no live vision AI API connected."
-                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = NatureGreenContainer.copy(alpha = 0.7f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ForestGreen.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = ForestGreen, modifier = Modifier.size(18.dp))
+                        Text(
+                            "Powered by live Gemini AI vision. Snap or upload any flower, leaf, tree, wildlife, or mountain landmark to identify it.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ForestGreenDeep
+                        )
+                    }
+                }
             }
 
             // AR Viewfinder Canvas
@@ -141,9 +151,9 @@ fun ArExplorerScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(230.dp)
+                        .height(235.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .border(2.dp, LimeAccent.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
+                        .border(2.dp, LimeAccent.copy(alpha = 0.75f), RoundedCornerShape(24.dp))
                 ) {
                     when {
                         capturedBitmap != null -> {
@@ -164,7 +174,7 @@ fun ArExplorerScreen(
                         }
                         else -> {
                             ScenicTrailArtwork(
-                                theme = identified?.artTheme ?: "mossy",
+                                theme = selectedCatalogEntry?.artTheme ?: "mossy",
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -174,7 +184,7 @@ fun ArExplorerScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .size(136.dp)
+                            .size(140.dp)
                             .border(2.dp, LimeAccent, RoundedCornerShape(18.dp))
                     ) {
                         if (isScanning) {
@@ -182,24 +192,27 @@ fun ArExplorerScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(3.dp)
-                                    .offset(y = (scanY * 128).dp)
+                                    .offset(y = (scanY * 132).dp)
                                     .background(LimeAccent)
                             )
                         }
                     }
 
                     Surface(
-                        color = Color.Black.copy(alpha = 0.62f),
+                        color = Color.Black.copy(alpha = 0.65f),
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)
                     ) {
+                        val badgeText = when {
+                            isScanning -> "Identifying with Gemini AI..."
+                            arUiState is ArIdUiState.Success -> "${arUiState.result.commonName} (${arUiState.result.confidence}% match)"
+                            arUiState is ArIdUiState.Error -> "Identification failed • Retry below"
+                            selectedCatalogEntry != null -> "Catalog: ${selectedCatalogEntry!!.name}"
+                            else -> "Take or upload a photo to scan"
+                        }
                         Text(
-                            text = when {
-                                isScanning -> "Analyzing subject (Simulated AR)..."
-                                identified != null -> "Identified: ${identified!!.name} (Demo)"
-                                else -> "Capture or upload a nature photo to scan"
-                            },
-                            color = LimeAccent,
+                            text = badgeText,
+                            color = if (arUiState is ArIdUiState.Error) Color(0xFFFFB4AB) else LimeAccent,
                             style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                         )
@@ -216,17 +229,19 @@ fun ArExplorerScreen(
                             if (granted) cameraLauncher.launch(null)
                             else cameraPermLauncher.launch(Manifest.permission.CAMERA)
                         },
+                        enabled = !isScanning,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f).height(50.dp).testTag("ar_camera_button")
                     ) {
                         Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Camera")
+                        Text("Camera Scan")
                     }
                     OutlinedButton(
                         onClick = {
                             photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         },
+                        enabled = !isScanning,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f).height(50.dp).testTag("ar_upload_button")
                     ) {
@@ -235,25 +250,115 @@ fun ArExplorerScreen(
                         Text("Upload Photo")
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                OutlinedButton(
-                    onClick = {
-                        scanCount += 1
-                        isScanning = true
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Run Simulated Sample Scan")
-                }
             }
 
-            // Result Card
+            // Live Gemini Loading / Error / Result Card
             item {
-                AnimatedVisibility(visible = identified != null && !isScanning) {
-                    identified?.let { entry ->
+                AnimatedVisibility(visible = isScanning) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                            Column {
+                                Text("Analyzing photo with Gemini AI...", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "Checking Southeast Asian flora, wildlife, and geological markers.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                AnimatedVisibility(visible = arUiState is ArIdUiState.Error) {
+                    val errMsg = (arUiState as? ArIdUiState.Error)?.message.orEmpty()
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = SafetyRedContainer,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, SafetyRed.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = SafetyRed)
+                                Text("Could Not Identify Photo", style = MaterialTheme.typography.titleSmall, color = SafetyRed)
+                            }
+                            Text(errMsg, style = MaterialTheme.typography.bodySmall, color = CharcoalText)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (capturedBitmap != null || pickedUri != null) {
+                                    Button(
+                                        onClick = {
+                                            capturedBitmap?.let(onIdentifyBitmap) ?: pickedUri?.let(onIdentifyUri)
+                                        },
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text("Retry")
+                                    }
+                                }
+                                TextButton(onClick = onClearResult) { Text("Dismiss") }
+                            }
+                        }
+                    }
+                }
+
+                AnimatedVisibility(visible = arUiState is ArIdUiState.Success) {
+                    val res = (arUiState as? ArIdUiState.Success)?.result
+                    if (res != null) {
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, ForestGreen.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth().testTag("ar_ai_result_card")
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            "${res.category.uppercase()} • ${res.regionNote.uppercase()}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ForestGreen
+                                        )
+                                        Text(res.commonName, style = MaterialTheme.typography.headlineSmall)
+                                        Text(
+                                            res.scientificName,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Surface(color = LimeContainer, shape = RoundedCornerShape(50)) {
+                                        Text(
+                                            "${res.confidence}% AI",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = ForestGreenDeep,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                                HorizontalDivider()
+                                if (res.description.isNotBlank()) Text(res.description, style = MaterialTheme.typography.bodyMedium)
+                                if (res.habitat.isNotBlank()) DetailLine("Habitat", res.habitat)
+                                if (res.interestingFact.isNotBlank()) DetailLine("Interesting Fact", res.interestingFact)
+                                if (res.conservationNote.isNotBlank()) DetailLine("Safety & Conservation", res.conservationNote)
+                            }
+                        }
+                    }
+                }
+
+                AnimatedVisibility(visible = arUiState is ArIdUiState.Idle && selectedCatalogEntry != null) {
+                    selectedCatalogEntry?.let { entry ->
                         Surface(
                             shape = RoundedCornerShape(22.dp),
                             color = MaterialTheme.colorScheme.surface,
@@ -267,7 +372,11 @@ fun ArExplorerScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("${entry.category.uppercase()} • ${StaticCatalogs.flagForCountry(entry.country)} ${entry.country.uppercase()}", style = MaterialTheme.typography.labelSmall, color = ForestGreen)
+                                        Text(
+                                            "${entry.category.uppercase()} • ${StaticCatalogs.flagForCountry(entry.country)} ${entry.country.uppercase()}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ForestGreen
+                                        )
                                         Text(entry.name, style = MaterialTheme.typography.headlineSmall)
                                         Text(
                                             entry.scientificName,
@@ -275,8 +384,13 @@ fun ArExplorerScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    Surface(color = LimeContainer, shape = RoundedCornerShape(50)) {
-                                        Text("Simulated", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = ForestGreenDeep, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                                    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(50)) {
+                                        Text(
+                                            "Field Guide",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
                                     }
                                 }
                                 HorizontalDivider()
@@ -292,7 +406,10 @@ fun ArExplorerScreen(
 
             // Category Filter & Discovery Catalog
             item {
-                Text("Browse Nature Discovery Catalog", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "ASEAN Field Guide (${filteredCatalog.size})",
+                    style = MaterialTheme.typography.titleMedium
+                )
                 Spacer(Modifier.height(6.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(listOf("All", "Plants", "Animals", "Landmarks")) { cat ->
@@ -321,9 +438,10 @@ fun ArExplorerScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
                         .clickable {
-                            identified = item
+                            selectedCatalogEntry = item
                             capturedBitmap = null
                             pickedUri = null
+                            onClearResult()
                         },
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.surface,

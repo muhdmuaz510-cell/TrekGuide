@@ -38,6 +38,16 @@ import com.example.ui.components.*
 import com.example.ui.theme.*
 import java.util.concurrent.TimeUnit
 
+private fun openGuideWhatsApp(context: android.content.Context, guide: GuideEntity, trailHint: String? = null) {
+    val digits = guide.phone.filter { it.isDigit() }
+    val trailPart = if (!trailHint.isNullOrBlank()) " regarding $trailHint" else ""
+    val msg = Uri.encode("Hi ${guide.name}, I found you on TrekGuide and would like to ask about guided hikes$trailPart.")
+    val uri = Uri.parse("https://wa.me/$digits?text=$msg")
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+    }
+}
+
 private fun guidePhotoRes(guideId: String): Int? = when (guideId) {
     "g_fitri" -> R.drawable.guide_g_fitri
     "g_hafiz" -> R.drawable.guide_g_hafiz
@@ -285,16 +295,32 @@ fun GuidesScreen(
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                     }
-                                    TextButton(
-                                        onClick = {
-                                            val tel = guide.phone.filter { it.isDigit() || it == '+' }
-                                            runCatching {
-                                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("call_guide_${guide.id}")
-                                    ) {
-                                        Text("Call")
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(
+                                            onClick = {
+                                                val tel = guide.phone.filter { it.isDigit() || it == '+' }
+                                                runCatching {
+                                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")))
+                                                }
+                                            },
+                                            modifier = Modifier.testTag("call_guide_${guide.id}")
+                                        ) {
+                                            Text("Call")
+                                        }
+                                        FilledTonalButton(
+                                            onClick = { openGuideWhatsApp(context, guide) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                            colors = ButtonDefaults.filledTonalButtonColors(
+                                                containerColor = Color(0xFFDCF8C6),
+                                                contentColor = Color(0xFF075E54)
+                                            ),
+                                            modifier = Modifier.heightIn(min = 48.dp).testTag("whatsapp_guide_${guide.id}")
+                                        ) {
+                                            Icon(Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("WhatsApp", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                                        }
                                     }
                                 }
                             }
@@ -450,7 +476,14 @@ fun GuidesScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { bookingGuide = null }) { Text("Cancel") }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = { openGuideWhatsApp(context, guide, selectedTrailName) }
+                    ) {
+                        Text("WhatsApp", color = Color(0xFF075E54))
+                    }
+                    TextButton(onClick = { bookingGuide = null }) { Text("Cancel") }
+                }
             }
         )
     }

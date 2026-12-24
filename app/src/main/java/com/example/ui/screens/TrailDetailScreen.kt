@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,6 +29,8 @@ import java.util.Locale
 @Composable
 fun TrailDetailScreen(
     trail: TrailEntity?,
+    checkedItems: Set<String>,
+    onToggleChecklistItem: (trailId: String, item: String) -> Unit,
     onBack: () -> Unit,
     onToggleFavorite: (TrailEntity) -> Unit,
     onToggleOffline: (TrailEntity) -> Unit,
@@ -46,7 +50,14 @@ fun TrailDetailScreen(
         return
     }
 
-    val equipment = trail.equipmentCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    val mapSpec = remember(trail.id) { com.example.data.TrailMapCatalog.forTrail(trail.id) }
+    val checklistItems = remember(trail.equipmentCsv) {
+        val base = trail.equipmentCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val essentials = listOf("2L Water & electrolytes", "First-aid kit & whistle", "Offline map saved", "Trash bag (Leave No Trace)")
+        (base + essentials).distinctBy { it.lowercase() }
+    }
+    val packedCount = checklistItems.count { it in checkedItems }
+    val progress = if (checklistItems.isNotEmpty()) packedCount.toFloat() / checklistItems.size.toFloat() else 0f
 
     Scaffold(
         bottomBar = {
@@ -156,6 +167,12 @@ fun TrailDetailScreen(
                     MetricPillTile("Elevation", "${trail.elevationM}m", Icons.Default.Landscape, InfoTeal, Modifier.weight(1f))
                 }
 
+                // Elevation Profile Chart
+                ElevationProfileCard(
+                    trail = trail,
+                    mapSpec = mapSpec
+                )
+
                 // GPS Coordinates + Offline Status
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -169,7 +186,7 @@ fun TrailDetailScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Trailhead GPS (Demo)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Trailhead GPS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 StaticCatalogs.formatCoordinates(trail.startLat, trail.startLng),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Medium)
@@ -201,12 +218,35 @@ fun TrailDetailScreen(
                     Text(trail.description, style = MaterialTheme.typography.bodyMedium)
                 }
 
-                InfoSectionCard("Recommended Equipment", Icons.Default.Backpack) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        equipment.forEach { item ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.CheckCircleOutline, contentDescription = null, tint = ForestGreen, modifier = Modifier.size(16.dp))
-                                Text(item, style = MaterialTheme.typography.bodyMedium)
+                // Interactive Packing Checklist (persisted locally)
+                InfoSectionCard("Packing Checklist ($packedCount / ${checklistItems.size})", Icons.Default.Backpack) {
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                        color = ForestGreen,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        checklistItems.forEach { item ->
+                            val isChecked = item in checkedItems
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { onToggleChecklistItem(trail.id, item) },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = isChecked,
+                                    onCheckedChange = { onToggleChecklistItem(trail.id, item) }
+                                )
+                                Text(
+                                    text = item,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (isChecked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                    textDecoration = if (isChecked) androidx.compose.ui.text.style.TextDecoration.LineThrough else null
+                                )
                             }
                         }
                     }
@@ -225,7 +265,7 @@ fun TrailDetailScreen(
                 }
 
                 SimulationNoticeBanner(
-                    text = "Demonstration Trail Record: Permit fees and route details should be confirmed with local forestry authorities prior to arrival."
+                    text = "Confirm permit fees, gate hours, and weather advisories with local forestry authorities prior to arrival."
                 )
             }
         }

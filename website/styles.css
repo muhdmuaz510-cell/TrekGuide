@@ -460,4 +460,47 @@ body.dark .guide-phone-link { color: var(--lime); }
   background: var(--forest); color: var(--lime);
 }
 
+.wa-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 30px; padding: 5px 11px; border-radius: 10px;
+  font-size: 12px; font-weight: 700; text-decoration: none;
+  background: #DCF8C6; color: #075E54; border: 1px solid rgba(7,94,84,0.22);
+  transition: opacity 0.15s;
+}
+.wa-btn:hover { opacity: 0.9; }
+body.dark .wa-btn { background: #124E41; color: #C5F5DA; border-color: rgba(197,245,218,0.25); }
+
+.elev-card, .checklist-card {
+  padding: 12px 14px; border-radius: 16px;
+  background: var(--surface-alt); border: 1px solid var(--border);
+}
+
+.progress-bar {
+  width: 100%; height: 8px; border-radius: 999px;
+  background: rgba(23,75,53,0.12); overflow: hidden;
+}
+.progress-fill {
+  height: 100%; border-radius: 999px; background: var(--forest);
+  transition: width 0.25s ease;
+}
+body.dark .progress-fill { background: var(--lime); }
+
+.check-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 9px; border-radius: 10px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border); font-size: 13px;
+}
+.check-item input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--forest); cursor: pointer; }
+.check-item.checked span { text-decoration: line-through; color: var(--muted); }
+
+.gps-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border);
+}
+.gps-badge.live {
+  background: rgba(31,102,255,0.12); color: #1652C9; border-color: rgba(31,102,255,0.3);
+}
+body.dark .gps-badge.live { color: #8AB4FF; }
+
 

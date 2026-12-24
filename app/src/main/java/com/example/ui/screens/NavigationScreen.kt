@@ -49,13 +49,29 @@ import com.example.data.TrailMapCatalog
 import com.example.data.TrailMapSpec
 import com.example.ui.components.*
 import com.example.ui.theme.*
+import com.google.android.gms.maps.model.LatLng
 import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
+
+private fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+    val r = 6371.0
+    val dLat = Math.toRadians(lat2 - lat1)
+    val dLon = Math.toRadians(lon2 - lon1)
+    val a = sin(dLat / 2) * sin(dLat / 2) +
+        cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) *
+        sin(dLon / 2) * sin(dLon / 2)
+    val c = 2 * atan2(sqrt(a), sqrt(1 - a))
+    return r * c
+}
 
 @SuppressLint("MissingPermission")
 @Composable
@@ -93,7 +109,9 @@ fun NavigationScreen(
     }
     var liveLat by remember { mutableStateOf<Double?>(null) }
     var liveLng by remember { mutableStateOf<Double?>(null) }
-    var gpsStatus by remember { mutableStateOf("Ready • Simulated Demo GPS Available") }
+    var hasRealGpsFix by remember { mutableStateOf(false) }
+    val recordedTrack = remember { mutableStateListOf<LatLng>() }
+    var gpsStatus by remember { mutableStateOf("Ready • Tap location icon for live GPS") }
     var summaryDialog by remember { mutableStateOf<Triple<Double, Long, List<String>>?>(null) }
 
     val permLauncher = rememberLauncherForActivityResult(
@@ -101,29 +119,47 @@ fun NavigationScreen(
     ) { perms ->
         hasLocationPermission = perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        gpsStatus = if (hasLocationPermission) "Device GPS Connected" else "Permission denied • Using demo GPS"
+        gpsStatus = if (hasLocationPermission) "Device GPS Connected • Waiting for fix" else "Permission denied • Preview mode"
     }
 
-    // Attach Android LocationManager listener when permission granted
-    DisposableEffect(hasLocationPermission, isTracking) {
+    // Attach Android LocationManager listener for real Haversine distance & GPS breadcrumb trail
+    DisposableEffect(hasLocationPermission, isTracking, isPaused) {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         val listener = object : LocationListener {
             override fun onLocationChanged(loc: Location) {
+                val prevLat = liveLat
+                val prevLng = liveLng
                 liveLat = loc.latitude
                 liveLng = loc.longitude
+                hasRealGpsFix = true
                 if (loc.hasAltitude()) elevationM = loc.altitude.roundToInt()
-                gpsStatus = "Live GPS (±${loc.accuracy.roundToInt()}m)"
+
+                if (isTracking && !isPaused) {
+                    val newPt = LatLng(loc.latitude, loc.longitude)
+                    if (prevLat != null && prevLng != null) {
+                        val deltaKm = haversineKm(prevLat, prevLng, loc.latitude, loc.longitude)
+                        if (deltaKm >= 0.003 && deltaKm <= 0.5) {
+                            distanceKm += deltaKm
+                            recordedTrack.add(newPt)
+                        }
+                    } else {
+                        recordedTrack.add(newPt)
+                    }
+                    val targetDist = (activeTrail?.distanceKm ?: 4.0).coerceAtLeast(0.5)
+                    progressFraction = (distanceKm / targetDist).toFloat().coerceIn(0f, 1f)
+                }
+                gpsStatus = "Live GPS (±${loc.accuracy.roundToInt()}m • ${recordedTrack.size} pts)"
             }
         }
         if (hasLocationPermission && lm != null && isTracking) {
             try {
                 if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 3000L, 2f, listener)
+                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 2f, listener)
                 } else if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                    lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 2f, listener)
+                    lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000L, 2f, listener)
                 }
             } catch (_: SecurityException) {
-                gpsStatus = "Using demo GPS fallback"
+                gpsStatus = "GPS permission unavailable • Preview mode"
             }
         }
         onDispose {
@@ -133,18 +169,21 @@ fun NavigationScreen(
         }
     }
 
-    // Live tracking timer & demo movement progression
+    // Timer ticks continuously; simulated progression only runs if no real GPS fix is arriving
     LaunchedEffect(isTracking, isPaused, activeTrail?.id) {
         while (isTracking && !isPaused) {
             delay(1000L)
             elapsedSeconds += 1L
-            val targetDist = activeTrail?.distanceKm ?: 4.0
-            val inc = 0.008 // ~29 km/h fast MVP demo progress or crisp walking sim
-            distanceKm = (distanceKm + inc).coerceAtMost(targetDist)
-            progressFraction = (distanceKm / targetDist.coerceAtLeast(0.5)).toFloat().coerceIn(0f, 1f)
-            val baseElev = ((activeTrail?.elevationM ?: 400) * 0.25).toInt()
-            val peakElev = activeTrail?.elevationM ?: 400
-            elevationM = (baseElev + (peakElev - baseElev) * progressFraction).roundToInt()
+            if (!hasRealGpsFix) {
+                val targetDist = activeTrail?.distanceKm ?: 4.0
+                val inc = 0.008
+                distanceKm = (distanceKm + inc).coerceAtMost(targetDist)
+                progressFraction = (distanceKm / targetDist.coerceAtLeast(0.5)).toFloat().coerceIn(0f, 1f)
+                val baseElev = ((activeTrail?.elevationM ?: 400) * 0.25).toInt()
+                val peakElev = activeTrail?.elevationM ?: 400
+                elevationM = (baseElev + (peakElev - baseElev) * progressFraction).roundToInt()
+                gpsStatus = "Preview Mode (Waiting for outdoor GPS fix)"
+            }
         }
     }
 
@@ -319,6 +358,7 @@ fun NavigationScreen(
                             mapSpec = mapSpec,
                             progressFraction = progressFraction,
                             hasLocationPermission = hasLocationPermission,
+                            recordedTrack = recordedTrack.toList(),
                             onSwitchToTopo = { useGoogleMaps = false },
                             modifier = Modifier.fillMaxSize()
                         )
@@ -427,6 +467,12 @@ fun NavigationScreen(
                         MetricPillTile("Elevation", "${elevationM}m", Icons.Default.Landscape, InfoTeal, Modifier.weight(1f))
                         MetricPillTile("Avg Speed", String.format(Locale.US, "%.1f km/h", avgSpeedKmh), Icons.Default.Speed, WarningAmber, Modifier.weight(1f))
                     }
+                    ElevationProfileCard(
+                        trail = activeTrail,
+                        mapSpec = mapSpec,
+                        progressFraction = progressFraction,
+                        title = "Live Elevation Profile"
+                    )
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -440,6 +486,11 @@ fun NavigationScreen(
                     if (!isTracking) {
                         Button(
                             onClick = {
+                                recordedTrack.clear()
+                                hasRealGpsFix = false
+                                distanceKm = 0.0
+                                elapsedSeconds = 0L
+                                progressFraction = 0f
                                 isTracking = true
                                 isPaused = false
                             },

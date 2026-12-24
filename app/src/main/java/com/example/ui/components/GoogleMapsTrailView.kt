@@ -76,6 +76,7 @@ fun GoogleMapsTrailView(
     mapSpec: TrailMapSpec,
     progressFraction: Float,
     hasLocationPermission: Boolean,
+    recordedTrack: List<LatLng> = emptyList(),
     onSwitchToTopo: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -200,6 +201,13 @@ fun GoogleMapsTrailView(
                         width = 13f
                     )
                 }
+            }
+            if (recordedTrack.size >= 2) {
+                Polyline(
+                    points = recordedTrack,
+                    color = Color(0xFF1F66FF),
+                    width = 12f
+                )
             }
             mapSpec.checkpoints.forEachIndexed { idx, cp ->
                 val pos = routePoints.getOrElse(idx) { LatLng(trail.startLat, trail.startLng) }
