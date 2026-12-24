@@ -406,3 +406,26 @@ body.dark .notice.warn { color: #FFDAD6; }
   .weather-metric { padding: 8px; }
 }
 
+.install-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 14px; border-radius: 16px;
+  background: var(--lime-soft); border: 1px solid rgba(23,75,53,0.22);
+  color: var(--text);
+}
+.install-banner-icon {
+  width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
+  display: block; object-fit: cover;
+}
+.install-steps { display: flex; flex-direction: column; gap: 10px; }
+.install-step {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border-radius: 12px;
+  background: var(--surface-alt); font-size: 13.5px;
+}
+.install-step-num {
+  width: 26px; height: 26px; border-radius: 999px; flex-shrink: 0;
+  display: grid; place-items: center; font-weight: 700; font-size: 12px;
+  background: var(--forest); color: var(--lime);
+}
+
+

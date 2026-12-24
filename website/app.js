@@ -208,6 +208,90 @@
   let prayerState = { presetId: "kl", lat: 3.0956, lng: 101.6562, label: "🇲🇾 Kuala Lumpur / Bukit Gasing", tz: 8, tzLabel: "MYT", heading: 292, liveGps: false };
   let weatherState = { peakId: D.WEATHER_PEAKS[0].id, loading: false, error: null, cache: {} };
 
+  // PWA Install State
+  let deferredInstallPrompt = null;
+  let installDismissed = false;
+  const isStandalone = () =>
+    window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  const isIosDevice = () =>
+    /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    installDismissed = false;
+    render();
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    toast("TrekGuide installed on your device!");
+    render();
+  });
+
+  function openInstallGuideModal() {
+    const ios = isIosDevice();
+    openModal(`<div class="stack" style="gap:14px">
+      <div class="row" style="gap:12px">
+        <img src="icons/icon-192.png" alt="TrekGuide icon" class="install-banner-icon" />
+        <div>
+          <h2 style="font-size:20px">Install TrekGuide</h2>
+          <div class="small muted">Add to your phone's home screen for fast offline access.</div>
+        </div>
+      </div>
+      ${ios ? `
+        <div class="install-steps">
+          <div class="install-step"><span class="install-step-num">1</span><span>Open this page in <strong>Safari</strong> and tap the <strong>Share</strong> button (□ with ↑ arrow).</span></div>
+          <div class="install-step"><span class="install-step-num">2</span><span>Scroll down and tap <strong>Add to Home Screen</strong>.</span></div>
+          <div class="install-step"><span class="install-step-num">3</span><span>Tap <strong>Add</strong> in the top-right corner to install TrekGuide.</span></div>
+        </div>
+      ` : `
+        <div class="install-steps">
+          <div class="install-step"><span class="install-step-num">1</span><span>Open the browser menu (<strong>⋮</strong> in Chrome, Edge, or Samsung Internet).</span></div>
+          <div class="install-step"><span class="install-step-num">2</span><span>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</span></div>
+          <div class="install-step"><span class="install-step-num">3</span><span>Confirm <strong>Install</strong> to launch TrekGuide like a native app.</span></div>
+        </div>
+      `}
+      <button class="btn full" id="ig-close">Got It</button>
+    </div>`);
+    document.getElementById("ig-close")?.addEventListener("click", closeModal);
+  }
+
+  async function triggerInstall() {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice && choice.outcome === "accepted") {
+        toast("Installing TrekGuide...");
+      }
+      deferredInstallPrompt = null;
+      render();
+      return;
+    }
+    openInstallGuideModal();
+  }
+
+  function renderInstallBanner() {
+    if (isStandalone() || installDismissed) return "";
+    return `<div class="install-banner">
+      <div class="row" style="gap:10px;min-width:0">
+        <img src="icons/icon-192.png" alt="TrekGuide" class="install-banner-icon" />
+        <div style="min-width:0">
+          <strong class="small" style="display:block">Install TrekGuide App</strong>
+          <span class="xs muted">Full-screen hiking app & offline access</span>
+        </div>
+      </div>
+      <div class="row" style="gap:6px;flex-shrink:0">
+        <button type="button" class="btn sm" data-install-app>Install</button>
+        <button type="button" class="btn ghost sm" id="install-dismiss" aria-label="Dismiss install banner">✕</button>
+      </div>
+    </div>`;
+  }
+
   function wmoInfo(code) {
     if (code === 0) return { label: "Clear Sky", ico: "☀" };
     if (code === 1) return { label: "Mostly Clear", ico: "🌤" };
@@ -494,6 +578,7 @@
               <span class="badge">${esc(u.plan)}</span>
             </div>
             <div class="row">
+              ${isStandalone() ? "" : `<button class="btn lime sm" data-install-app>⬇ Install</button>`}
               <button class="btn outline sm" id="toggle-theme">${state.dark ? "☀ Light" : "☾ Dark"}</button>
               <button class="btn outline sm" data-nav="safety" style="color:var(--danger);border-color:rgba(217,59,48,0.4)">SOS</button>
               <button class="btn ghost sm" data-nav="notifications">🔔 ${unread ? `(${unread})` : ""}</button>
@@ -534,6 +619,7 @@
             <button class="btn full" type="submit">${authMode === "login" ? "Sign In to TrekGuide" : "Register Local Account"}</button>
           </form>
           <div class="notice"><span>ℹ</span><div><strong>Local-Only MVP:</strong> Data saves in browser <span class="mono">localStorage</span>. No Firebase or external database.<br/><span class="xs">Create an account to access TrekGuide and save your hikes locally.</span></div></div>
+          ${renderInstallBanner()}
         </div>
       </div>
     </div>`;
@@ -542,6 +628,8 @@
   function bindAuth() {
     document.getElementById("am-login")?.addEventListener("click", () => { authMode = "login"; render(); });
     document.getElementById("am-reg")?.addEventListener("click", () => { authMode = "reg"; render(); });
+    document.querySelectorAll("[data-install-app]").forEach((b) => b.addEventListener("click", triggerInstall));
+    document.getElementById("install-dismiss")?.addEventListener("click", () => { installDismissed = true; render(); });
     document.getElementById("auth-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const email = document.getElementById("af-email").value.trim().toLowerCase();
@@ -1227,6 +1315,13 @@
         <label class="between small"><span>Weather Alerts</span><input type="checkbox" id="set-nw" ${state.notifPrefs.weather ? "checked" : ""}/></label>
         <label class="between small"><span>Share GPS Location</span><input type="checkbox" id="set-loc" ${state.privacy.shareLoc ? "checked" : ""}/></label>
         <select class="select" id="set-lang"><option ${state.language === "English" ? "selected" : ""}>English</option><option ${state.language === "Bahasa Malaysia" ? "selected" : ""}>Bahasa Malaysia</option></select>
+        <div class="between" style="padding:10px 12px;border-radius:12px;background:var(--lime-soft)">
+          <div class="row" style="gap:10px">
+            <img src="icons/icon-192.png" alt="TrekGuide" style="width:34px;height:34px;border-radius:8px" />
+            <div><strong class="small" style="display:block">Phone App Install</strong><span class="xs muted">${isStandalone() ? "Installed on this device" : "Add TrekGuide to your home screen"}</span></div>
+          </div>
+          ${isStandalone() ? `<span class="badge">✓ Installed</span>` : `<button type="button" class="btn sm" data-install-app>Install App</button>`}
+        </div>
         <button class="btn outline sm" id="reset-demo">Reset Demo Data</button>
         <button class="btn danger sm" id="logout-btn2">Log Out</button>
       </div>
@@ -1237,6 +1332,8 @@
     document.querySelectorAll("[data-nav]").forEach((b) => b.addEventListener("click", () => { page = b.dataset.nav; render(); window.scrollTo(0, 0); }));
     document.getElementById("toggle-sidebar")?.addEventListener("click", () => { state.collapsed = !state.collapsed; save(); render(); });
     document.getElementById("toggle-theme")?.addEventListener("click", () => { state.dark = !state.dark; save(); render(); });
+    document.querySelectorAll("[data-install-app]").forEach((b) => b.addEventListener("click", triggerInstall));
+    document.getElementById("install-dismiss")?.addEventListener("click", () => { installDismissed = true; render(); });
     // Live Southeast Asian Mountain Weather bindings
     document.querySelectorAll("[data-wpeak]").forEach((b) => b.addEventListener("click", () => {
       const id = b.dataset.wpeak;
