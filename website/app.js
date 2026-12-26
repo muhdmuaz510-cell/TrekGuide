@@ -906,16 +906,40 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  function waHrefForGuide(g, trailHint) {
+  const MOUNTAIN_TRAIL_IDS = new Set([
+    "mount_kinabalu", "gunung_datuk", "cameron_mossy", "gunung_angsi", "gunung_ledang",
+    "mount_rinjani", "mount_bromo", "kawah_ijen",
+    "doi_inthanon", "phu_kradueng",
+    "fansipan", "langbiang",
+    "mount_pulag", "mount_apo"
+  ]);
+
+  function isMountainTrail(t) {
+    if (!t) return false;
+    if (MOUNTAIN_TRAIL_IDS.has(t.id)) return true;
+    const n = String(t.name || "").toLowerCase();
+    if (n.includes("bukit") || n.includes("hill") || n.includes("frim") || n.includes("macritchie")) return false;
+    return n.includes("mount") || n.includes("gunung") || n.includes("doi ") || n.includes("fansipan") || n.includes("langbiang") || n.includes("ijen");
+  }
+
+  function waHrefForGuide(g, trailHint, customText) {
     const digits = String(g.phone || "").replace(/[^\d]/g, "");
     const part = trailHint ? ` about ${trailHint}` : "";
-    const msg = encodeURIComponent(`Hi ${g.name}, I found you on TrekGuide and would like to ask about guided hikes${part}.`);
+    const msg = encodeURIComponent(customText || `Hi ${g.name}, I found you on TrekGuide and would like to ask about guided hikes${part}.`);
     return `https://wa.me/${digits}?text=${msg}`;
   }
 
   function getTrailChecklistItems(t) {
     const base = Array.isArray(t.equip) ? t.equip : [];
-    const extras = ["2L Water & electrolytes", "First-aid kit & whistle", "Offline map saved", "Trash bag (Leave No Trace)"];
+    const baseLow = base.map((x) => String(x).toLowerCase());
+    const extras = [
+      { label: "2L Water & electrolytes", match: "water" },
+      { label: "First-aid kit & whistle", match: "first-aid" },
+      { label: "Offline map saved", match: "offline map" },
+      { label: "Trash bag (Leave No Trace)", match: "trash" }
+    ]
+      .filter((e) => !baseLow.some((b) => b.includes(e.match)))
+      .map((e) => e.label);
     const seen = new Set();
     return [...base, ...extras].filter((item) => {
       const k = String(item).trim().toLowerCase();
@@ -1297,7 +1321,29 @@
           <button class="btn outline" type="button" id="save-plan" ${aiResults.length ? "" : "disabled"}>Save Plan</button>
         </div>
       </form>
-      ${aiResults.length ? `<div class="grid g-3">${aiResults.map((r) => `<div class="card stack"><div class="between"><strong>${esc(r.trail.name)}</strong><span class="badge">${r.score}% Match</span></div><div class="xs muted">${esc(r.trail.diff)} • ${r.trail.km} km • ${fmtMins(r.trail.mins)}</div><p class="small" style="margin:0">${esc(r.reason)}</p><div class="xs muted"><strong>Gear:</strong> ${esc(r.trail.equip.slice(0,3).join(", "))}</div><button class="btn outline sm" data-open-trail="${r.trail.id}">View Trail</button></div>`).join("")}</div>` : ""}
+      ${aiResults.length ? `<div class="stack" style="gap:10px">
+        <div class="between wrap">
+          <h3 style="margin:0">Recommended Trails</h3>
+          <span class="xs muted">Guide booking shortcut appears for mountains only</span>
+        </div>
+        <div class="grid g-3">${aiResults.map((r) => {
+          const isMtn = isMountainTrail(r.trail);
+          const tc = countryFor(r.trail.state);
+          return `<div class="card stack">
+            <div class="between"><strong>${esc(r.trail.name)}</strong><span class="badge">${r.score}% Match</span></div>
+            <div class="row wrap" style="gap:6px">
+              <span class="xs muted">${flagFor(tc)} ${esc(r.trail.diff)} • ${r.trail.km} km • ${fmtMins(r.trail.mins)}</span>
+              ${isMtn ? `<span class="badge mtn-badge">Guide Required</span>` : `<span class="badge hill-badge">Hill • Self-guided</span>`}
+            </div>
+            <p class="small" style="margin:0">${esc(r.reason)}</p>
+            <div class="xs muted"><strong>Gear:</strong> ${esc(r.trail.equip.slice(0,3).join(", "))}</div>
+            <div class="stack" style="gap:6px;margin-top:auto">
+              ${isMtn ? `<button class="btn sm full" type="button" data-book-mountain="${r.trail.id}">🧭 Book Mountain Guide</button>` : ""}
+              <button class="btn outline sm full" type="button" data-open-trail="${r.trail.id}">View Trail</button>
+            </div>
+          </div>`;
+        }).join("")}</div>
+      </div>` : ""}
       ${state.savedPlans.length ? `<div class="card stack"><h3>Saved Plans</h3>${state.savedPlans.map((p) => `<div class="between small"><div><strong>${esc(p.obj)} • ${esc(p.fit)}</strong><div class="muted">${esc(p.summary)}</div></div><button class="btn ghost sm" data-del-plan="${p.id}">✕</button></div>`).join("")}</div>` : ""}
     </div>`;
   }
@@ -1350,7 +1396,25 @@
         </div>`;
         }).join("")}</div>
       ` : `
-        <div class="stack">${state.bookings.length ? state.bookings.map((b) => `<div class="card between wrap"><div><strong>${esc(b.trailName)}</strong><div class="small muted">Guide: ${esc(b.guideName)} • ${fmtDate(b.date)} • ${b.people} hikers</div><div class="small"><strong>RM${b.total}</strong></div></div><div class="row"><span class="badge ${b.status === "Confirmed" ? "easy" : b.status === "Cancelled" ? "difficult" : "moderate"}">${esc(b.status)}</span>${b.status === "Pending" ? `<button class="btn outline sm" data-bstat="${b.id}|Confirmed">Confirm</button>` : ""}${b.status !== "Cancelled" ? `<button class="btn ghost sm" data-bstat="${b.id}|Cancelled" style="color:var(--danger)">Cancel</button>` : ""}</div></div>`).join("") : `<div class="card muted">No bookings yet.</div>`}</div>
+        <div class="stack">${state.bookings.length ? state.bookings.map((b) => `<div class="card stack" style="gap:8px">
+          <div class="between wrap">
+            <div>
+              <strong>${esc(b.trailName)}</strong>
+              <div class="small muted">Guide: ${esc(b.guideName)}${b.guidePhone ? ` • ${esc(b.guidePhone)}` : ""} • ${fmtDate(b.date)} • ${b.people} hiker${b.people === 1 ? "" : "s"}</div>
+              <div class="small"><strong>RM${b.total}</strong></div>
+            </div>
+            <div class="row wrap">
+              <span class="badge ${b.status === "Confirmed" ? "easy" : b.status === "Cancelled" ? "difficult" : "moderate"}">${esc(b.status)}</span>
+              ${b.status === "Pending" ? `<button class="btn outline sm" data-bstat="${b.id}|Confirmed">Confirm</button>` : ""}
+              ${b.status !== "Cancelled" ? `<button class="btn ghost sm" data-bstat="${b.id}|Cancelled" style="color:var(--danger)">Cancel</button>` : ""}
+            </div>
+          </div>
+          ${b.lead ? `<div class="booking-meta xs">
+            <div><strong>Lead Hiker:</strong> ${esc(b.lead.name)} (${esc(b.lead.nationalityType)}${b.lead.country ? ` • ${esc(b.lead.country)}` : ""}) • Age ${esc(b.lead.age)}</div>
+            <div><strong>IC/Passport:</strong> ${esc(b.lead.icPassport)} • <strong>Phone:</strong> ${esc(b.lead.phone)} • <strong>Emergency:</strong> ${esc(b.lead.emergencyPhone)}</div>
+            ${Array.isArray(b.members) && b.members.length ? `<div style="margin-top:4px"><strong>Party Members (${b.members.length}):</strong> ${b.members.map((m, i) => `${i + 1}. ${esc(m.name)} (IC: ${esc(m.ic)}, ${esc(m.phone)})`).join(" • ")}</div>` : ""}
+          </div>` : ""}
+        </div>`).join("") : `<div class="card muted">No bookings yet.</div>`}</div>
       `}
     </div>`;
   }
@@ -1539,10 +1603,16 @@
           <div class="small"><strong>Permits:</strong> ${esc(t.permit)}</div>
           <div class="small"><strong>Safety:</strong> ${esc(t.safety)}</div>
           <div class="small"><strong>Best Season:</strong> ${esc(t.best)}</div>
-          <div class="row wrap"><button class="btn" id="m-nav">Navigate Here</button><a class="btn outline" style="text-decoration:none" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(t.lat + "," + t.lng)}" target="_blank" rel="noopener noreferrer">Google Maps ↗</a><button class="btn outline" id="m-close">Close</button></div>
+          <div class="row wrap">
+            <button class="btn" id="m-nav">Navigate Here</button>
+            ${isMountainTrail(t) ? `<button class="btn lime" id="m-book-mtn">🧭 Book Guide</button>` : ""}
+            <a class="btn outline" style="text-decoration:none" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(t.lat + "," + t.lng)}" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>
+            <button class="btn outline" id="m-close">Close</button>
+          </div>
         </div>`);
         document.getElementById("m-close").onclick = closeModal;
         document.getElementById("m-nav").onclick = () => { navTrailId = t.id; page = "navigation"; navTab = "map"; closeModal(); render(); };
+        document.getElementById("m-book-mtn")?.addEventListener("click", () => openMountainBookingModal(t));
         document.querySelectorAll("[data-tchk]").forEach((cb) => cb.addEventListener("change", () => {
           const item = cb.dataset.tchk;
           const cur = Array.isArray(state.trailChecklists[t.id]) ? state.trailChecklists[t.id] : [];
@@ -1552,6 +1622,294 @@
         }));
       };
       renderTrailModal();
+    }));
+
+    function openMountainBookingModal(trail) {
+      const tc = countryFor(trail.state);
+      const localGuides = state.guides.filter((g) => countryFor(g.loc) === tc);
+      const otherGuides = state.guides.filter((g) => countryFor(g.loc) !== tc);
+      const u = user();
+      const defaultDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+
+      let step = 1; // 1 = select guide, 2 = individual & party details, 3 = confirmation
+      let selectedGuide = null;
+      let errMsg = "";
+      let completedBooking = null;
+      const form = {
+        date: defaultDate,
+        name: (u && u.name) || "",
+        nationalityType: "Malaysian (Local)",
+        country: "",
+        icPassport: "",
+        age: "",
+        phone: "",
+        emergencyPhone: "",
+        extraMembersCount: 0,
+        members: []
+      };
+
+      const ensureMembers = (count) => {
+        const n = Math.max(0, Math.min(10, Number(count) || 0));
+        form.extraMembersCount = n;
+        while (form.members.length < n) form.members.push({ name: "", ic: "", phone: "" });
+        if (form.members.length > n) form.members.length = n;
+      };
+
+      const renderGuideRow = (g) => {
+        const photo = (D.GUIDE_PHOTOS && D.GUIDE_PHOTOS[g.id]) || "";
+        const gc = countryFor(g.loc);
+        const locTxt = gc === g.loc ? `${flagFor(gc)} ${g.loc}` : `${flagFor(gc)} ${g.loc}, ${gc}`;
+        const telHref = `tel:${String(g.phone || "").replace(/[^+\d]/g, "")}`;
+        return `<div class="bk-guide-card" data-pick-guide="${esc(g.id)}">
+          <div class="row" style="align-items:flex-start;flex:1;min-width:210px">
+            <div class="avatar avatar-photo" style="background:${g.color}">${esc(g.initials)}${photo ? `<img src="${esc(photo)}" alt="${esc(g.name)}" onerror="this.remove()" />` : ""}</div>
+            <div class="stack" style="gap:2px;flex:1">
+              <div class="between wrap" style="gap:6px">
+                <strong>${esc(g.name)}</strong>
+                <span class="font-display" style="font-weight:700;color:var(--forest)">RM${g.price}/hiker</span>
+              </div>
+              <div class="xs" style="color:var(--nature)">${esc(g.cert)} • ${esc(locTxt)}</div>
+              <div class="xs muted">★ ${g.rating} (${g.reviews}) • ${esc(g.spec)}</div>
+              <div class="xs">📞 <a class="guide-phone-link" href="${esc(telHref)}" data-stop-prop="1">${esc(g.phone)}</a></div>
+            </div>
+          </div>
+          <button type="button" class="btn sm" data-pick-guide-btn="${esc(g.id)}">Choose →</button>
+        </div>`;
+      };
+
+      const renderStep = () => {
+        const stepper = `<div class="bk-stepper">
+          <span class="bk-step ${step === 1 ? "active" : step > 1 ? "done" : ""}">${step > 1 ? "✓" : "1"} Select Guide</span>
+          <span class="bk-sep">→</span>
+          <span class="bk-step ${step === 2 ? "active" : step > 2 ? "done" : ""}">${step > 2 ? "✓" : "2"} Your Details</span>
+          <span class="bk-sep">→</span>
+          <span class="bk-step ${step === 3 ? "active done" : ""}">3 Complete</span>
+        </div>`;
+
+        if (step === 1) {
+          openModal(`<div class="stack" style="gap:12px">
+            <div class="between"><h2 style="margin:0;font-size:20px">Book Guide • ${esc(trail.name)}</h2><button class="btn ghost sm" type="button" id="mbk-close">✕</button></div>
+            ${stepper}
+            <div class="notice"><span>🧭</span><span><strong>Mountain Guide Required:</strong> Choose an available guide below to continue to your hiker details.</span></div>
+            <div class="stack" style="gap:8px;max-height:54vh;overflow:auto;padding-right:2px">
+              ${localGuides.length ? `<div class="xs muted" style="font-weight:700;text-transform:uppercase;letter-spacing:0.4px">${flagFor(tc)} Available in ${esc(tc)} (${localGuides.length})</div>${localGuides.map(renderGuideRow).join("")}` : ""}
+              ${otherGuides.length ? `<div class="xs muted" style="font-weight:700;text-transform:uppercase;letter-spacing:0.4px;margin-top:6px">Other Regional Guides (${otherGuides.length})</div>${otherGuides.map(renderGuideRow).join("")}` : ""}
+            </div>
+            <div class="row" style="justify-content:flex-end"><button class="btn outline" type="button" id="mbk-cancel">Cancel</button></div>
+          </div>`);
+          document.getElementById("mbk-close").onclick = closeModal;
+          document.getElementById("mbk-cancel").onclick = closeModal;
+          document.querySelectorAll("[data-stop-prop]").forEach((a) => a.addEventListener("click", (ev) => ev.stopPropagation()));
+          const selectGuide = (gid) => {
+            selectedGuide = state.guides.find((x) => x.id === gid);
+            if (!selectedGuide) return;
+            errMsg = "";
+            step = 2;
+            renderStep();
+          };
+          document.querySelectorAll("[data-pick-guide]").forEach((el) => el.addEventListener("click", () => selectGuide(el.dataset.pickGuide)));
+          document.querySelectorAll("[data-pick-guide-btn]").forEach((el) => el.addEventListener("click", (ev) => { ev.stopPropagation(); selectGuide(el.dataset.pickGuideBtn); }));
+          return;
+        }
+
+        if (step === 2 && selectedGuide) {
+          const g = selectedGuide;
+          const isForeigner = form.nationalityType === "Foreigner";
+          const totalHikers = 1 + form.extraMembersCount;
+          const totalCost = g.price * totalHikers;
+          const photo = (D.GUIDE_PHOTOS && D.GUIDE_PHOTOS[g.id]) || "";
+          openModal(`<form id="mbk-details-form" class="stack" style="gap:12px">
+            <div class="between"><h2 style="margin:0;font-size:20px">Individual & Party Details</h2><button class="btn ghost sm" type="button" id="mbk-close">✕</button></div>
+            ${stepper}
+            <div class="bk-selected-guide between wrap">
+              <div class="row">
+                <div class="avatar avatar-photo" style="width:40px;height:40px;font-size:13px;background:${g.color}">${esc(g.initials)}${photo ? `<img src="${esc(photo)}" alt="${esc(g.name)}" onerror="this.remove()" />` : ""}</div>
+                <div>
+                  <strong class="small">${esc(g.name)}</strong>
+                  <div class="xs muted">RM${g.price}/hiker • ${esc(g.phone)}</div>
+                </div>
+              </div>
+              <button type="button" class="btn outline sm" id="mbk-change-guide">Change Guide</button>
+            </div>
+            ${errMsg ? `<div class="notice warn"><span>⚠</span><span>${esc(errMsg)}</span></div>` : ""}
+            <div class="stack" style="gap:10px;max-height:52vh;overflow:auto;padding-right:2px">
+              <div class="grid g-2">
+                <div><label class="label">Full Name *</label><input class="input" id="mbk-name" value="${esc(form.name)}" placeholder="e.g. Ahmad Bin Ali" required /></div>
+                <div><label class="label">Trek Date *</label><input class="input" id="mbk-date" type="date" value="${esc(form.date)}" required /></div>
+              </div>
+              <div class="grid g-2">
+                <div>
+                  <label class="label">Nationality / Status *</label>
+                  <select class="select" id="mbk-nat">
+                    <option value="Malaysian (Local)" ${!isForeigner ? "selected" : ""}>Malaysian (Local)</option>
+                    <option value="Foreigner" ${isForeigner ? "selected" : ""}>Foreigner</option>
+                  </select>
+                </div>
+                ${isForeigner ? `<div><label class="label">Country / Nationality *</label><input class="input" id="mbk-country" value="${esc(form.country)}" placeholder="e.g. Singapore, Japan" required /></div>` : `<div><label class="label">Age *</label><input class="input" id="mbk-age" type="number" min="10" max="90" value="${esc(form.age)}" placeholder="e.g. 26" required /></div>`}
+              </div>
+              <div class="grid g-2">
+                <div><label class="label">${isForeigner ? "Passport Number *" : "IC Number (MyKad) *"}</label><input class="input" id="mbk-ic" value="${esc(form.icPassport)}" placeholder="${isForeigner ? "e.g. A12345678" : "e.g. 980512-14-5432"}" required /></div>
+                ${isForeigner ? `<div><label class="label">Age *</label><input class="input" id="mbk-age" type="number" min="10" max="90" value="${esc(form.age)}" placeholder="e.g. 26" required /></div>` : `<div><label class="label">Phone Number *</label><input class="input" id="mbk-phone" type="tel" value="${esc(form.phone)}" placeholder="e.g. +60 12-345 6789" required /></div>`}
+              </div>
+              <div class="grid g-2">
+                ${isForeigner ? `<div><label class="label">Phone Number *</label><input class="input" id="mbk-phone" type="tel" value="${esc(form.phone)}" placeholder="e.g. +65 9123 4567" required /></div>` : ""}
+                <div ${!isForeigner ? 'style="grid-column:1/-1"' : ""}><label class="label">Emergency Phone Number *</label><input class="input" id="mbk-emg" type="tel" value="${esc(form.emergencyPhone)}" placeholder="Family / friend contact in case of emergency" required /></div>
+              </div>
+              <div class="bk-party-box stack" style="gap:10px">
+                <div class="between wrap">
+                  <div>
+                    <strong class="small">Party Members</strong>
+                    <div class="xs muted">Add extra hikers joining you (excluding yourself)</div>
+                  </div>
+                  <div class="row" style="gap:8px">
+                    <button type="button" class="btn outline sm" id="mbk-m-dec" ${form.extraMembersCount <= 0 ? "disabled" : ""}>−</button>
+                    <strong id="mbk-m-cnt" style="min-width:20px;text-align:center">${form.extraMembersCount}</strong>
+                    <button type="button" class="btn outline sm" id="mbk-m-inc" ${form.extraMembersCount >= 10 ? "disabled" : ""}>+</button>
+                  </div>
+                </div>
+                ${form.members.map((m, idx) => `<div class="bk-member-row stack" style="gap:6px">
+                  <div class="xs" style="font-weight:700;color:var(--forest)">Member ${idx + 1}</div>
+                  <div class="grid g-3" style="gap:8px">
+                    <input class="input" data-mem-idx="${idx}" data-mem-field="name" value="${esc(m.name)}" placeholder="Full Name *" required />
+                    <input class="input" data-mem-idx="${idx}" data-mem-field="ic" value="${esc(m.ic)}" placeholder="IC / Passport *" required />
+                    <input class="input" data-mem-idx="${idx}" data-mem-field="phone" type="tel" value="${esc(m.phone)}" placeholder="Phone Number *" required />
+                  </div>
+                </div>`).join("")}
+              </div>
+            </div>
+            <div class="bk-total-bar between wrap">
+              <span class="small">Total: <strong>${totalHikers} hiker${totalHikers === 1 ? "" : "s"}</strong> × RM${g.price}</span>
+              <strong class="font-display" style="font-size:18px;color:var(--forest)">RM${totalCost}</strong>
+            </div>
+            <div class="row wrap" style="justify-content:space-between">
+              <button class="btn outline" type="button" id="mbk-back">← Back</button>
+              <button class="btn" type="submit">Complete Booking</button>
+            </div>
+          </form>`);
+
+          const syncInputs = () => {
+            form.name = document.getElementById("mbk-name")?.value.trim() ?? form.name;
+            form.date = document.getElementById("mbk-date")?.value ?? form.date;
+            form.nationalityType = document.getElementById("mbk-nat")?.value ?? form.nationalityType;
+            form.country = document.getElementById("mbk-country")?.value.trim() ?? form.country;
+            form.icPassport = document.getElementById("mbk-ic")?.value.trim() ?? form.icPassport;
+            form.age = document.getElementById("mbk-age")?.value.trim() ?? form.age;
+            form.phone = document.getElementById("mbk-phone")?.value.trim() ?? form.phone;
+            form.emergencyPhone = document.getElementById("mbk-emg")?.value.trim() ?? form.emergencyPhone;
+            document.querySelectorAll("[data-mem-idx]").forEach((el) => {
+              const i = Number(el.dataset.memIdx);
+              if (form.members[i]) form.members[i][el.dataset.memField] = el.value;
+            });
+          };
+
+          document.getElementById("mbk-close").onclick = closeModal;
+          document.getElementById("mbk-back").onclick = () => { syncInputs(); step = 1; renderStep(); };
+          document.getElementById("mbk-change-guide").onclick = () => { syncInputs(); step = 1; renderStep(); };
+          document.getElementById("mbk-nat").onchange = () => { syncInputs(); renderStep(); };
+          document.getElementById("mbk-m-dec").onclick = () => { syncInputs(); ensureMembers(form.extraMembersCount - 1); renderStep(); };
+          document.getElementById("mbk-m-inc").onclick = () => { syncInputs(); ensureMembers(form.extraMembersCount + 1); renderStep(); };
+
+          document.getElementById("mbk-details-form").onsubmit = (ev) => {
+            ev.preventDefault();
+            syncInputs();
+            if (!form.name || !form.icPassport || !form.age || !form.phone || !form.emergencyPhone || (form.nationalityType === "Foreigner" && !form.country)) {
+              errMsg = "Please complete all required individual hiker fields.";
+              renderStep();
+              return;
+            }
+            const missingMember = form.members.findIndex((m) => !m.name.trim() || !m.ic.trim() || !m.phone.trim());
+            if (missingMember >= 0) {
+              errMsg = `Please fill in Name, IC/Passport, and Phone Number for Member ${missingMember + 1}.`;
+              renderStep();
+              return;
+            }
+            const hikers = 1 + form.members.length;
+            const bk = {
+              id: "b_" + Date.now(),
+              guideId: g.id,
+              guideName: g.name,
+              guidePhone: g.phone,
+              trailId: trail.id,
+              trailName: trail.name,
+              date: new Date(form.date).getTime() || Date.now(),
+              people: hikers,
+              total: hikers * g.price,
+              status: "Pending",
+              lead: {
+                name: form.name,
+                nationalityType: form.nationalityType,
+                country: form.nationalityType === "Foreigner" ? form.country : "Malaysia",
+                icPassport: form.icPassport,
+                age: form.age,
+                phone: form.phone,
+                emergencyPhone: form.emergencyPhone
+              },
+              members: form.members.map((m) => ({ name: m.name.trim(), ic: m.ic.trim(), phone: m.phone.trim() }))
+            };
+            state.bookings.unshift(bk);
+            save();
+            completedBooking = bk;
+            step = 3;
+            toast(`Booking completed for ${trail.name}!`);
+            renderStep();
+          };
+          return;
+        }
+
+        if (step === 3 && completedBooking && selectedGuide) {
+          const bk = completedBooking;
+          const g = selectedGuide;
+          const memberLines = bk.members.map((m, i) => `  ${i + 1}. ${m.name} (IC: ${m.ic}, Phone: ${m.phone})`).join("\n");
+          const waSummary = [
+            `Hi ${g.name}, I would like to confirm my mountain guide booking on TrekGuide:`,
+            `Trail: ${bk.trailName}`,
+            `Date: ${fmtDate(bk.date)}`,
+            `Lead Hiker: ${bk.lead.name} (${bk.lead.nationalityType}${bk.lead.nationalityType === "Foreigner" ? " - " + bk.lead.country : ""})`,
+            `IC/Passport: ${bk.lead.icPassport} | Age: ${bk.lead.age}`,
+            `Phone: ${bk.lead.phone} | Emergency: ${bk.lead.emergencyPhone}`,
+            bk.members.length ? `Party Members (${bk.members.length}):\n${memberLines}` : "Party Members: Solo",
+            `Total Hikers: ${bk.people} | Est. Total: RM${bk.total}`
+          ].join("\n");
+          const waUrl = waHrefForGuide(g, bk.trailName, waSummary);
+          const telHref = `tel:${String(g.phone || "").replace(/[^+\d]/g, "")}`;
+
+          openModal(`<div class="stack" style="gap:12px">
+            ${stepper}
+            <div style="text-align:center;padding:8px 0">
+              <div style="width:52px;height:52px;border-radius:999px;background:var(--lime-soft);color:var(--forest);display:grid;place-items:center;font-size:26px;margin:0 auto 8px">✓</div>
+              <h2 style="margin:0;font-size:22px">Booking Complete!</h2>
+              <p class="small muted" style="margin:4px 0 0">Saved locally in My Bookings. You can also send this summary to your guide.</p>
+            </div>
+            <div class="booking-meta stack" style="gap:6px;font-size:13px">
+              <div><strong>Trail:</strong> ${esc(bk.trailName)} • ${fmtDate(bk.date)}</div>
+              <div><strong>Guide:</strong> ${esc(bk.guideName)} • ${esc(bk.guidePhone)} (RM${g.price}/hiker)</div>
+              <div><strong>Lead Hiker:</strong> ${esc(bk.lead.name)} (${esc(bk.lead.nationalityType)}${bk.lead.nationalityType === "Foreigner" ? ` - ${esc(bk.lead.country)}` : ""}), Age ${esc(bk.lead.age)}</div>
+              <div><strong>IC / Passport:</strong> ${esc(bk.lead.icPassport)}</div>
+              <div><strong>Phone:</strong> ${esc(bk.lead.phone)} • <strong>Emergency:</strong> ${esc(bk.lead.emergencyPhone)}</div>
+              ${bk.members.length ? `<div><strong>Party Members (${bk.members.length}):</strong><br/>${bk.members.map((m, i) => `${i + 1}. ${esc(m.name)} — IC: ${esc(m.ic)}, ${esc(m.phone)}`).join("<br/>")}</div>` : `<div><strong>Party Members:</strong> Solo hiker</div>`}
+              <div class="between" style="padding-top:6px;border-top:1px solid var(--border)"><strong>Total (${bk.people} hiker${bk.people === 1 ? "" : "s"})</strong><strong style="color:var(--forest)">RM${bk.total}</strong></div>
+            </div>
+            <div class="row wrap">
+              <a class="wa-btn" style="flex:1;min-height:42px;font-size:13px" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">Send to Guide on WhatsApp</a>
+              <a class="btn outline" style="text-decoration:none" href="${esc(telHref)}">Call Guide</a>
+            </div>
+            <div class="row wrap" style="justify-content:flex-end">
+              <button class="btn outline" type="button" id="mbk-view-bookings">View My Bookings</button>
+              <button class="btn" type="button" id="mbk-done">Done</button>
+            </div>
+          </div>`);
+          document.getElementById("mbk-done").onclick = closeModal;
+          document.getElementById("mbk-view-bookings").onclick = () => { closeModal(); guideFilter.tab = "book"; page = "guides"; render(); };
+        }
+      };
+
+      renderStep();
+    }
+
+    document.querySelectorAll("[data-book-mountain]").forEach((b) => b.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const t = state.trails.find((x) => x.id === b.dataset.bookMountain);
+      if (t) openMountainBookingModal(t);
     }));
 
     // Explore bindings

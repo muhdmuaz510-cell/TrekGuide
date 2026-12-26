@@ -101,6 +101,32 @@ object StaticCatalogs {
         return String.format(java.util.Locale.US, "%.4f° %s, %.4f° %s", kotlin.math.abs(lat), ns, kotlin.math.abs(lng), ew)
     }
 
+    val mountainTrailIds: Set<String> = setOf(
+        "mount_kinabalu",
+        "gunung_datuk",
+        "cameron_mossy",
+        "gunung_angsi",
+        "gunung_ledang",
+        "mount_rinjani",
+        "mount_bromo",
+        "kawah_ijen",
+        "doi_inthanon",
+        "phu_kradueng",
+        "fansipan",
+        "langbiang",
+        "mount_pulag",
+        "mount_apo"
+    )
+
+    fun isMountainTrail(trailId: String, trailName: String = ""): Boolean {
+        if (trailId in mountainTrailIds) return true
+        val lower = trailName.lowercase()
+        if (lower.startsWith("bukit ") || lower.contains("penang hill") || lower.contains("frim") || lower.contains("macritchie") || lower.contains("khao ngon nak")) {
+            return false
+        }
+        return false
+    }
+
     val difficulties = listOf("All", "Easy", "Moderate", "Difficult", "Extreme")
 
     val explorerLevels = listOf(

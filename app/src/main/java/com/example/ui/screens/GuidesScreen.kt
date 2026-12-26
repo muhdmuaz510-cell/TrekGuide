@@ -38,17 +38,23 @@ import com.example.ui.components.*
 import com.example.ui.theme.*
 import java.util.concurrent.TimeUnit
 
-private fun openGuideWhatsApp(context: android.content.Context, guide: GuideEntity, trailHint: String? = null) {
+internal fun openGuideWhatsApp(
+    context: android.content.Context,
+    guide: GuideEntity,
+    trailHint: String? = null,
+    customMessage: String? = null
+) {
     val digits = guide.phone.filter { it.isDigit() }
     val trailPart = if (!trailHint.isNullOrBlank()) " regarding $trailHint" else ""
-    val msg = Uri.encode("Hi ${guide.name}, I found you on TrekGuide and would like to ask about guided hikes$trailPart.")
+    val body = customMessage ?: "Hi ${guide.name}, I found you on TrekGuide and would like to ask about guided hikes$trailPart."
+    val msg = Uri.encode(body)
     val uri = Uri.parse("https://wa.me/$digits?text=$msg")
     runCatching {
         context.startActivity(Intent(Intent.ACTION_VIEW, uri))
     }
 }
 
-private fun guidePhotoRes(guideId: String): Int? = when (guideId) {
+internal fun guidePhotoRes(guideId: String): Int? = when (guideId) {
     "g_fitri" -> R.drawable.guide_g_fitri
     "g_hafiz" -> R.drawable.guide_g_hafiz
     "g_aisyah" -> R.drawable.guide_g_aisyah
@@ -69,7 +75,7 @@ private fun guidePhotoRes(guideId: String): Int? = when (guideId) {
 }
 
 @Composable
-private fun GuidePortrait(guide: GuideEntity, sizeDp: Dp = 56.dp) {
+internal fun GuidePortrait(guide: GuideEntity, sizeDp: Dp = 56.dp) {
     val photoRes = guidePhotoRes(guide.id)
     if (photoRes != null) {
         val previewPainter = if (LocalInspectionMode.current) painterResource(photoRes) else null

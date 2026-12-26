@@ -12,7 +12,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.GuideEntity
 import com.example.data.StaticCatalogs
 import com.example.data.TrailEntity
 import com.example.ui.components.*
@@ -30,12 +34,15 @@ import java.util.Locale
 fun TrailDetailScreen(
     trail: TrailEntity?,
     checkedItems: Set<String>,
+    guides: List<GuideEntity>,
+    defaultHikerName: String,
     onToggleChecklistItem: (trailId: String, item: String) -> Unit,
     onBack: () -> Unit,
     onToggleFavorite: (TrailEntity) -> Unit,
     onToggleOffline: (TrailEntity) -> Unit,
     onStartNavigation: (String) -> Unit,
-    onBookGuide: () -> Unit
+    onBookGuide: (GuideEntity, String, Long, Int, String) -> Unit,
+    onViewBookings: () -> Unit
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
@@ -50,10 +57,21 @@ fun TrailDetailScreen(
         return
     }
 
+    var showBookingDialog by remember { mutableStateOf(false) }
+    val isMountain = remember(trail.id, trail.name) {
+        StaticCatalogs.isMountainTrail(trail.id, trail.name)
+    }
     val mapSpec = remember(trail.id) { com.example.data.TrailMapCatalog.forTrail(trail.id) }
     val checklistItems = remember(trail.equipmentCsv) {
         val base = trail.equipmentCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-        val essentials = listOf("2L Water & electrolytes", "First-aid kit & whistle", "Offline map saved", "Trash bag (Leave No Trace)")
+        val baseLower = base.map { it.lowercase() }
+        val essentials = listOf(
+            "2L Water & electrolytes" to "water",
+            "First-aid kit & whistle" to "first-aid",
+            "Offline map saved" to "offline map",
+            "Trash bag (Leave No Trace)" to "trash"
+        ).filter { (_, keyword) -> baseLower.none { it.contains(keyword) } }
+            .map { it.first }
         (base + essentials).distinctBy { it.lowercase() }
     }
     val packedCount = checklistItems.count { it in checkedItems }
@@ -73,14 +91,16 @@ fun TrailDetailScreen(
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = onBookGuide,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f).height(50.dp)
-                    ) {
-                        Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Find Guide")
+                    if (isMountain) {
+                        OutlinedButton(
+                            onClick = { showBookingDialog = true },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).height(50.dp).testTag("trail_detail_book_guide_button")
+                        ) {
+                            Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Book Guide")
+                        }
                     }
                     Button(
                         onClick = { onStartNavigation(trail.id) },
@@ -145,6 +165,17 @@ fun TrailDetailScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OnImageDifficultyBadge(trail.difficulty)
                         RatingChip(trail.rating)
+                        Surface(
+                            color = if (isMountain) ForestGreenDeep.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.52f),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                if (isMountain) "Guide Required" else "Self-guided Hill",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (isMountain) LimeAccent else Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                     Text(trail.name, style = MaterialTheme.typography.headlineLarge, color = Color.White)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -269,6 +300,17 @@ fun TrailDetailScreen(
                 )
             }
         }
+    }
+
+    if (showBookingDialog && isMountain) {
+        MountainBookingDialog(
+            trail = trail,
+            guides = guides,
+            defaultHikerName = defaultHikerName,
+            onDismiss = { showBookingDialog = false },
+            onCompleteBooking = onBookGuide,
+            onViewBookings = onViewBookings
+        )
     }
 }
 

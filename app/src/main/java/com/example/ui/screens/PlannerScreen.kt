@@ -18,8 +18,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.AiTrailRecommendation
+import com.example.data.GuideEntity
 import com.example.data.SavedPlanEntity
 import com.example.data.StaticCatalogs
+import com.example.data.TrailEntity
 import com.example.ui.PlannerAiUiState
 import com.example.ui.components.*
 import com.example.ui.theme.*
@@ -30,11 +32,15 @@ fun PlannerScreen(
     plannerUiState: PlannerAiUiState,
     recommendations: List<AiTrailRecommendation>,
     savedPlans: List<SavedPlanEntity>,
+    guides: List<GuideEntity>,
+    defaultHikerName: String,
     onBack: () -> Unit,
     onGenerate: (fitness: String, exp: String, diff: String, hours: Int, state: String, distKm: Int, objective: String) -> Unit,
     onSavePlan: (fitness: String, exp: String, diff: String, hours: Int, state: String, distKm: Int, objective: String) -> Unit,
     onDeletePlan: (Int) -> Unit,
-    onOpenTrail: (String) -> Unit
+    onOpenTrail: (String) -> Unit,
+    onBookGuide: (GuideEntity, String, Long, Int, String) -> Unit,
+    onViewBookings: () -> Unit
 ) {
     BackHandler(onBack = onBack)
 
@@ -45,6 +51,7 @@ fun PlannerScreen(
     var preferredState by remember { mutableStateOf("All Regions") }
     var preferredDistance by remember { mutableFloatStateOf(5f) }
     var objective by remember { mutableStateOf("Sunrise Views") }
+    var bookingTrail by remember { mutableStateOf<TrailEntity?>(null) }
 
     val isLoading = plannerUiState is PlannerAiUiState.Loading
 
@@ -217,6 +224,9 @@ fun PlannerScreen(
                     Text("Gemini Recommended Trails", style = MaterialTheme.typography.titleLarge)
                 }
                 items(recommendations, key = { it.trail.id }) { rec ->
+                    val isMountain = remember(rec.trail.id, rec.trail.name) {
+                        StaticCatalogs.isMountainTrail(rec.trail.id, rec.trail.name)
+                    }
                     Surface(
                         shape = RoundedCornerShape(22.dp),
                         color = MaterialTheme.colorScheme.surface,
@@ -226,6 +236,18 @@ fun PlannerScreen(
                         Column {
                             Box(modifier = Modifier.fillMaxWidth().height(124.dp)) {
                                 ScenicTrailArtwork(theme = rec.trail.artworkTheme, modifier = Modifier.fillMaxSize())
+                                Surface(
+                                    color = if (isMountain) ForestGreenDeep.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.58f),
+                                    shape = RoundedCornerShape(50),
+                                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
+                                ) {
+                                    Text(
+                                        if (isMountain) "Guide Required" else "Hill • Self-guided",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isMountain) LimeAccent else Color.White,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
                                 Surface(
                                     color = LimeAccent,
                                     shape = RoundedCornerShape(50),
@@ -260,12 +282,34 @@ fun PlannerScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = WarningAmber
                                 )
-                                Button(
-                                    onClick = { onOpenTrail(rec.trail.id) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("View Trail Details")
+                                if (isMountain) {
+                                    Button(
+                                        onClick = { bookingTrail = rec.trail },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("planner_book_mountain_${rec.trail.id}")
+                                    ) {
+                                        Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Book Mountain Guide")
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onOpenTrail(rec.trail.id) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    ) {
+                                        Text("View Trail Details")
+                                    }
+                                } else {
+                                    Button(
+                                        onClick = { onOpenTrail(rec.trail.id) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    ) {
+                                        Text("View Trail Details")
+                                    }
                                 }
                             }
                         }
@@ -304,6 +348,17 @@ fun PlannerScreen(
 
             item { Spacer(Modifier.height(36.dp).navigationBarsPadding()) }
         }
+    }
+
+    bookingTrail?.let { trail ->
+        MountainBookingDialog(
+            trail = trail,
+            guides = guides,
+            defaultHikerName = defaultHikerName,
+            onDismiss = { bookingTrail = null },
+            onCompleteBooking = onBookGuide,
+            onViewBookings = onViewBookings
+        )
     }
 }
 

@@ -503,4 +503,56 @@ body.dark .progress-fill { background: var(--lime); }
 }
 body.dark .gps-badge.live { color: #8AB4FF; }
 
+.mtn-badge {
+  background: rgba(23,75,53,0.14); color: var(--forest);
+}
+body.dark .mtn-badge { background: rgba(183,216,121,0.2); color: var(--lime); }
+.hill-badge {
+  background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border);
+}
+
+.bk-stepper {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px;
+  padding: 8px 10px; border-radius: 12px; background: var(--surface-alt); font-size: 12px;
+}
+.bk-step {
+  padding: 3px 9px; border-radius: 999px; font-weight: 700; color: var(--muted);
+}
+.bk-step.active { background: var(--forest); color: #fff; }
+body.dark .bk-step.active { background: var(--lime); color: var(--forest-deep); }
+.bk-step.done { color: var(--forest); background: var(--lime-soft); }
+body.dark .bk-step.done { color: var(--lime); background: rgba(183,216,121,0.18); }
+.bk-sep { color: var(--muted); font-size: 11px; }
+
+.bk-guide-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 11px 12px; border-radius: 14px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border);
+  transition: border-color 0.15s, background 0.15s;
+}
+.bk-guide-card:hover { border-color: var(--forest); background: var(--surface-alt); }
+body.dark .bk-guide-card:hover { border-color: var(--lime); }
+
+.bk-selected-guide, .bk-total-bar {
+  padding: 10px 12px; border-radius: 14px;
+  background: var(--lime-soft); border: 1px solid rgba(23,75,53,0.18);
+}
+body.dark .bk-selected-guide, body.dark .bk-total-bar {
+  background: rgba(183,216,121,0.12); border-color: rgba(183,216,121,0.28);
+}
+
+.bk-party-box {
+  padding: 12px; border-radius: 14px;
+  background: var(--surface-alt); border: 1px solid var(--border);
+}
+.bk-member-row {
+  padding: 9px 10px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--border);
+}
+.booking-meta {
+  padding: 10px 12px; border-radius: 12px;
+  background: var(--surface-alt); border: 1px solid var(--border);
+  line-height: 1.5;
+}
+
 

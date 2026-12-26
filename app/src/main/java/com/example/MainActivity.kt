@@ -244,6 +244,8 @@ private fun TrekGuideMainShell(
                         TrailDetailScreen(
                             trail = trail,
                             checkedItems = trailChecklists[id].orEmpty(),
+                            guides = guides,
+                            defaultHikerName = user.fullName,
                             onToggleChecklistItem = vm::toggleTrailChecklistItem,
                             onBack = { navController.popBackStack() },
                             onToggleFavorite = vm::toggleTrailFavorite,
@@ -252,7 +254,8 @@ private fun TrekGuideMainShell(
                                 vm.selectNavTrail(tid)
                                 goTop("navigation")
                             },
-                            onBookGuide = { navController.navigate("guides") }
+                            onBookGuide = vm::bookGuide,
+                            onViewBookings = { navController.navigate("guides") }
                         )
                     }
 
@@ -329,11 +332,15 @@ private fun TrekGuideMainShell(
                             plannerUiState = plannerUiState,
                             recommendations = aiResults,
                             savedPlans = savedPlans,
+                            guides = guides,
+                            defaultHikerName = user.fullName,
                             onBack = { navController.popBackStack() },
                             onGenerate = vm::generateAiPlan,
                             onSavePlan = vm::saveCurrentAiPlan,
                             onDeletePlan = vm::deleteSavedPlan,
-                            onOpenTrail = { id -> navController.navigate("trail_detail/$id") }
+                            onOpenTrail = { id -> navController.navigate("trail_detail/$id") },
+                            onBookGuide = vm::bookGuide,
+                            onViewBookings = { navController.navigate("guides") }
                         )
                     }
 
